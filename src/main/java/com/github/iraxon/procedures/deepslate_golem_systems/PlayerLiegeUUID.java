@@ -101,9 +101,34 @@ public class PlayerLiegeUUID {
         }
         // Commented out: Attack soldiers under different player
         // if (soldier instanceof Mob soldier_mob && target instanceof Mob target_mob
-        //         && !PlayerLiegeUUID.get(soldier_mob).equals(PlayerLiegeUUID.get(target_mob))) {
-        //     return true;
+        // && !PlayerLiegeUUID.get(soldier_mob).equals(PlayerLiegeUUID.get(target_mob)))
+        // {
+        // return true;
         // }
+        return false;
+    }
+
+    /**
+     * Determine if soldier and target are allies who
+     * should never attack each other.
+     *
+     * @param soldier
+     * @param target
+     * @return
+     */
+    public static boolean areAllies(Entity soldier, Entity target) {
+        if (soldier == null || target == null) {
+            return false;
+        }
+        if (soldier.isAlliedTo(target)) {
+            return true;
+        }
+        final Optional<String> soldierTeam = PhalanxUtils.getTeam(soldier);
+        final Optional<String> targetTeam = PhalanxUtils.getTeam(target);
+        if (soldierTeam.isPresent() && targetTeam.isPresent() && soldierTeam.equals(targetTeam)) {
+            return true;
+        }
+
         return false;
     }
 }
