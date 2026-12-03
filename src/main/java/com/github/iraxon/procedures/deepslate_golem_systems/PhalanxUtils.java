@@ -278,6 +278,7 @@ public class PhalanxUtils {
 
     /**
      * Run a command on the server
+     *
      * @param world
      * @param cmd
      * @param pos
