@@ -109,12 +109,13 @@ public class OrderInputManager {
 
     @SuppressWarnings("null")
     private static Optional<Mob> findOrderRecipient(@Nonnull Entity orderIssuer) {
+        final String issuerUUID = orderIssuer.getStringUUID();
         return PhalanxUtils.getNearestEntityWithPredicate(
                 orderIssuer.level(),
                 Mob.class,
                 orderIssuer.position(),
                 128,
-                entity -> PlayerLiegeUUID.get(entity).filter(orderIssuer.getStringUUID()::equals)
+                entity -> PlayerLiegeUUID.get(entity).filter(issuerUUID::equals)
                         .isPresent());
     }
 }
