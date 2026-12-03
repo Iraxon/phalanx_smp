@@ -1,18 +1,23 @@
 # TODO
 
-## Army standard
+- Get some control logic centered on the army standard for troops
+- Make them do something useful/impressive
+
+## Old TODO List from before
+
+### Army standard
 
 - Army standard has cooldown for being carried
 - Army standard has bossbar
 
-## Soldiers
+### Soldiers
 
 - Soldiers track their army standard (not just player)
 - Skirmishers with ranged attack as soldier type
 - Skirmishers attack player's enemies
 - Skirmishers back up when enemies approach
 
-## Logistics system
+### Logistics system
 
 - Supply crate entity
 - Carrying system (for crates and army standard)
