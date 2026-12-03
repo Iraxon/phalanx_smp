@@ -533,10 +533,70 @@
           {
             "name": "entity",
             "type": "entity"
+          },
+          {
+            "name": "sourceentity",
+            "type": "entity"
           }
         ],
         "files": [
           "src/main/java/com/github/iraxon/procedures/NoMobMeleeArmyStandardProcedure.java"
+        ]
+      }
+    },
+    {
+      "name": "AllSoldiersUseAI",
+      "type": "procedure",
+      "compiles": true,
+      "locked_code": false,
+      "registry_name": "all_soldiers_use_ai",
+      "metadata": {
+        "dependencies": [
+          {
+            "name": "entity",
+            "type": "entity"
+          },
+          {
+            "name": "x",
+            "type": "number"
+          },
+          {
+            "name": "y",
+            "type": "number"
+          },
+          {
+            "name": "z",
+            "type": "number"
+          },
+          {
+            "name": "world",
+            "type": "world"
+          }
+        ],
+        "files": [
+          "src/main/java/com/github/iraxon/procedures/AllSoldiersUseAIProcedure.java"
+        ]
+      }
+    },
+    {
+      "name": "NoFriendlyFire",
+      "type": "procedure",
+      "compiles": true,
+      "locked_code": false,
+      "registry_name": "no_friendly_fire",
+      "metadata": {
+        "dependencies": [
+          {
+            "name": "entity",
+            "type": "entity"
+          },
+          {
+            "name": "sourceentity",
+            "type": "entity"
+          }
+        ],
+        "files": [
+          "src/main/java/com/github/iraxon/procedures/NoFriendlyFireProcedure.java"
         ]
       }
     }
