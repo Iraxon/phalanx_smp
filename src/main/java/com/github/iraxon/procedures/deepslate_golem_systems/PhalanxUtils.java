@@ -11,6 +11,8 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.commands.CommandSource;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -31,6 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 
@@ -271,5 +274,21 @@ public class PhalanxUtils {
         @Nonnull
         final var tagKey = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.parse(entityTag));
         return entity.getType().is(tagKey);
+    }
+
+    /**
+     * Run a command on the server
+     * @param world
+     * @param cmd
+     * @param pos
+     */
+    @SuppressWarnings("null")
+    public static void runCommand(@Nullable LevelAccessor world, @Nonnull String cmd, @Nonnull Vec3 pos) {
+        if (world instanceof ServerLevel _level)
+            _level.getServer().getCommands()
+                    .performPrefixedCommand(
+                            new CommandSourceStack(CommandSource.NULL, new Vec3(pos.x, pos.y, pos.z), Vec2.ZERO, _level,
+                                    4, "", Component.literal(""), _level.getServer(), null).withSuppressedOutput(),
+                            cmd);
     }
 }
