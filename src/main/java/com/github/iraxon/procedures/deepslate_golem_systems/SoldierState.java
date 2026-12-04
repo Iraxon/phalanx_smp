@@ -2,6 +2,7 @@ package com.github.iraxon.procedures.deepslate_golem_systems;
 
 import java.util.Objects;
 
+import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import com.github.iraxon.entity.DeepslateGolemEntity;
@@ -70,48 +71,73 @@ public class SoldierState {
         if (soldier == null) {
             return;
         }
-        final var data = soldier.getPersistentData();
-        final var typeString = data.getString(KEY_STATE_TYPE);
+
+        final String typeString;
+        final CompoundTag payload;
+        {
+            final var data = soldier.getPersistentData();
+            typeString = data.getString(KEY_STATE_TYPE);
+            payload = Objects.requireNonNull(data.getCompound(KEY_STATE_PAYLOAD));
+        }
 
         switch (typeString) {
             case STATE_TYPE_STRING_MOVE -> {
-                final var payload = Objects.requireNonNull(data.getCompound(KEY_STATE_PAYLOAD));
-                standAtTick(soldier, Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_MOVE_POSITION),
-                        Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR));
+                final var move_target = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_MOVE_POSITION);
+                final var look_vector = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR);
+                standAtTick(soldier, move_target, look_vector);
             }
-            case STATE_TYPE_STRING_FOLLOW ->
-                PhalanxUtils.getEntityByUUID(
+            case STATE_TYPE_STRING_FOLLOW -> {
+                final var follow_target = PhalanxUtils.getEntityByUUID(
                         Objects.requireNonNull(soldier.level()),
                         LivingEntity.class,
                         Objects.requireNonNull(soldier.position()), 64,
-                        data.getCompound(KEY_STATE_PAYLOAD).getString(KEY_FOLLOW_STATE_TARGET))
-                        .ifPresent(target -> followEntityTick(soldier, target));
+                        payload.getString(KEY_FOLLOW_STATE_TARGET));
+
+                follow_target.ifPresent(target -> followEntityTick(soldier, target));
+            }
 
             // default is "halt"
             default -> standAtTick(soldier, null, null);
         }
     }
 
-    private static void standAtTick(Mob soldier, @Nullable Vec3 movePosition, @Nullable Vec3 lookVector) {
+    /**
+     * @param soldier
+     * @param destinationPosition Pass null to make the soldier use its own position
+     * @param lookVector          Relative to soldier's eyes. I.e. A (0, 0, 1) makes
+     *                            the soldier face due south, not at the point (0, 0
+     *                            1)
+     */
+    private static void standAtTick(Mob soldier, @Nullable Vec3 destinationPosition, @Nullable Vec3 lookVector) {
 
         if (soldier == null) {
             return;
         }
 
-        final boolean atMovePosition;
+        @SuppressWarnings("null")
+        @Nonnull
+        final var currentPosition = soldier.position();
 
-        if (movePosition == null) {
+        final double positionRadius = 0.75;
+        final boolean atDestination = (destinationPosition == null) || destinationPosition.subtract(currentPosition)
+                .horizontalDistanceSqr() < positionRadius * positionRadius;
+
+        if (atDestination) {
             soldier.getNavigation().stop();
-            atMovePosition = true;
         } else {
-            atMovePosition = movePosition.subtract(Objects.requireNonNull(soldier.position()))
-                    .horizontalDistanceSqr() < 0.75 * 0.75;
-            soldier.getNavigation().moveTo(movePosition.x, movePosition.y, movePosition.z, 1.0);
+            final var nonnullDestination = Objects.requireNonNull(destinationPosition);
+            // Null destination is impossible in this branch
+            soldier.getNavigation().moveTo(nonnullDestination.x, nonnullDestination.y,
+                    nonnullDestination.z, 1.0);
         }
 
-        if (atMovePosition && lookVector != null) {
-            soldier.lookAt(EntityAnchorArgument.Anchor.EYES,
-                    Objects.requireNonNull(soldier.getEyePosition().add(lookVector)));
+        if (atDestination && lookVector != null) {
+
+            @SuppressWarnings("null")
+            @Nonnull
+            final var lookPosition = soldier.getEyePosition().add(lookVector);
+
+            soldier.lookAt(EntityAnchorArgument.Anchor.EYES, lookPosition);
         }
     }
 
@@ -119,10 +145,14 @@ public class SoldierState {
         if (soldier == null || target == null) {
             return;
         }
+
+        final var followDistance = 0.5;
+
         @SuppressWarnings("null")
-        // Following the target at a distance of 0.5
-        final var movePosition = target.position()
-                .add(soldier.position().subtract(target.position()).normalize().scale(0.5));
+        @Nonnull
+        final var offset = soldier.position().subtract(target.position()).normalize().scale(followDistance);
+        final var movePosition = target.position().add(offset);
+
         soldier.getNavigation().moveTo(movePosition.x, movePosition.y, movePosition.z, 1.3);
     }
 
@@ -134,11 +164,11 @@ public class SoldierState {
         soldier.setTarget(target);
     }
 
-    public static String manifest(DeepslateGolemEntity e) {
-        if (e == null) {
+    public static String manifest(Mob soldier) {
+        if (soldier == null) {
             return "Null entity";
         }
-        final var data = e.getPersistentData();
+        final var data = soldier.getPersistentData();
         return "\n" + data.getString(KEY_STATE_TYPE) + "\n" + data.getCompound(KEY_STATE_PAYLOAD).toString();
     }
 }

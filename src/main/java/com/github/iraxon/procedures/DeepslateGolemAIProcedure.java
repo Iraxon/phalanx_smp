@@ -4,11 +4,8 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 
-import com.github.iraxon.entity.ArmyStandardEntity;
-import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils;
 import com.github.iraxon.procedures.deepslate_golem_systems.PlayerLiegeUUID;
-import com.github.iraxon.procedures.deepslate_golem_systems.StandardUUID;
-
+import com.github.iraxon.procedures.deepslate_golem_systems.SoldierState;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -16,25 +13,30 @@ public class DeepslateGolemAIProcedure {
 
 	public static void execute(LevelAccessor world, double x, double y, double z, @Nullable Entity entity) {
 		if (entity instanceof Mob m && PlayerLiegeUUID.isSet(m))
-			inner_execute(m);
+			SoldierState.soldierTick(m);
 	}
 
 	private static void inner_execute(@Nonnull Mob entity) {
 
-		final var pos = entity.position();
+		SoldierState.soldierTick(entity);
 
-		@SuppressWarnings("null")
-		final var standard = StandardUUID.get(entity)
-				.flatMap(standardUUID -> PhalanxUtils.getEntityByUUID(entity.level(),
-						ArmyStandardEntity.class, pos, 180, standardUUID));
-		standard.ifPresent(st -> {
-			@SuppressWarnings("null")
-			@Nonnull
-			final var st_pos = st.position();
-			if (!pos.closerThan(st_pos, 20)) {
-				entity.getNavigation().moveTo(st_pos.x, st_pos.y, st_pos.z, 1);
-			}
-		});
+		// All of this commented out code makes the soldier
+		// go back to the standard if it wanders too far
+
+		// final var pos = entity.position();
+
+		// @SuppressWarnings("null")
+		// final var standard = StandardUUID.get(entity)
+		// .flatMap(standardUUID -> PhalanxUtils.getEntityByUUID(entity.level(),
+		// ArmyStandardEntity.class, pos, 180, standardUUID));
+		// standard.ifPresent(st -> {
+		// @SuppressWarnings("null")
+		// @Nonnull
+		// final var st_pos = st.position();
+		// if (!pos.closerThan(st_pos, 20)) {
+		// entity.getNavigation().moveTo(st_pos.x, st_pos.y, st_pos.z, 1);
+		// }
+		// });
 	}
 }
 
