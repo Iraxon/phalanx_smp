@@ -45,20 +45,4 @@ public class NoFriendlyFireProcedure {
 	 */
 	public static void execute() {
 	}
-
-	/**
-	 * Also here in case MCreator needs it
-	 * @param event
-	 */
-	private static void execute(@Nullable Event event) {
-		if (event instanceof LivingChangeTargetEvent changeTargetEvent) {
-			onEntitySetsAttackTarget(changeTargetEvent);
-		}
-	}
-
-	private static void tryChangeTarget(LivingEntity attacker, @Nullable LivingEntity target) {
-		if (attacker instanceof Mob m) {
-			m.setTarget(target);
-		}
-	}
 }
