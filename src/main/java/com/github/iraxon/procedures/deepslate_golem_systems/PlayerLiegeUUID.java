@@ -74,7 +74,7 @@ public class PlayerLiegeUUID {
 
     /**
      * Determine if the soldier should attack the target by the following rules:
-     * 1. Never attack teammates.
+     * 1. Never attack allies.
      * 2. Attack hostile mobs.
      * 3. Attack mobs on a different team, if both soldier and target are on teams.
      *
@@ -88,7 +88,7 @@ public class PlayerLiegeUUID {
             return false;
         }
 
-        if (soldier.isAlliedTo(target)) {
+        if (areAllies(soldier, target)) {
             return false;
         }
         if (PhalanxUtils.isTaggedAs(target, "phalanx:hostile")) {
@@ -110,7 +110,11 @@ public class PlayerLiegeUUID {
 
     /**
      * Determine if soldier and target are allies who
-     * should never attack each other.
+     * should never attack each other by the following rules:
+     *
+     * 1. Teammates are allies (vanilla teams)
+     * 2. The player liege is an ally
+     * 3. Other soldiers with the same liege are allies
      *
      * @param soldier
      * @param target
@@ -123,10 +127,23 @@ public class PlayerLiegeUUID {
         if (soldier.isAlliedTo(target)) {
             return true;
         }
-        final Optional<String> soldierTeam = PhalanxUtils.getTeam(soldier);
-        final Optional<String> targetTeam = PhalanxUtils.getTeam(target);
-        if (soldierTeam.isPresent() && targetTeam.isPresent() && soldierTeam.equals(targetTeam)) {
-            return true;
+
+        if (soldier instanceof Mob m && target instanceof Player p) {
+            final Optional<String> selfAllegiance = PlayerLiegeUUID.get(m);
+
+            if (selfAllegiance.filter(p.getStringUUID()::equals).isPresent()) {
+                return true;
+            }
+        }
+
+        if (soldier instanceof Mob m && target instanceof Mob t) {
+            final Optional<String> selfAllegiance = PlayerLiegeUUID.get(m);
+            final Optional<String> otherAllegiance = PlayerLiegeUUID.get(t);
+
+            if (selfAllegiance.isPresent() && otherAllegiance.isPresent()
+                    && selfAllegiance.equals(otherAllegiance)) {
+                return true;
+            }
         }
 
         return false;

@@ -292,4 +292,41 @@ public class PhalanxUtils {
                                     4, "", Component.literal(""), _level.getServer(), null).withSuppressedOutput(),
                             cmd);
     }
+
+    /**
+     * Run a command on the server as a specific entity
+     *
+     * @param cmd
+     * @param executor
+     */
+    @SuppressWarnings("null")
+    public static void runCommandAsEntity(@Nonnull String cmd,
+            @Nonnull Entity executor) {
+        Entity _ent = executor;
+        if (!_ent.level().isClientSide() && _ent.getServer() != null) {
+            _ent.getServer().getCommands().performPrefixedCommand(
+                    new CommandSourceStack(CommandSource.NULL, _ent.position(), _ent.getRotationVector(),
+                            _ent.level() instanceof ServerLevel ? (ServerLevel) _ent.level() : null, 4,
+                            _ent.getName().getString(), _ent.getDisplayName(), _ent.level().getServer(), _ent),
+                    cmd);
+        }
+    }
+
+    public static void setRotation(Entity entity, float yaw, float pitch) {
+        Entity _ent = entity;
+        _ent.setYRot(yaw);
+        _ent.setXRot(pitch);
+        _ent.setYBodyRot(_ent.getYRot());
+        _ent.setYHeadRot(_ent.getYRot());
+        _ent.yRotO = _ent.getYRot();
+        _ent.xRotO = _ent.getXRot();
+        if (_ent instanceof LivingEntity _entity) {
+            _entity.yBodyRotO = _entity.getYRot();
+            _entity.yHeadRotO = _entity.getYRot();
+        }
+    }
+
+    public static void setRotation(Entity entity, double yaw, double pitch) {
+        setRotation(entity, (float) yaw, (float) pitch);
+    }
 }

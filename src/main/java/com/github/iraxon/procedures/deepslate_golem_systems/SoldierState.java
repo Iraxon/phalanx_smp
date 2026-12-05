@@ -5,10 +5,8 @@ import java.util.Objects;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-import com.github.iraxon.entity.DeepslateGolemEntity;
 import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils.Vec3NBT;
 
-import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -56,6 +54,8 @@ public class SoldierState {
         var payload = new CompoundTag();
         payload.putString(KEY_FOLLOW_STATE_TARGET, Objects.requireNonNull(followTarget.getStringUUID()));
         data.put(KEY_STATE_PAYLOAD, payload);
+
+        soldier.canAttack(followTarget)
     }
 
     public static void soldierHalt(Mob soldier) {
@@ -101,14 +101,20 @@ public class SoldierState {
         }
     }
 
+    private static void standAtTick(Mob soldier, @Nullable Vec3 destinationPosition, @Nullable Vec3 lookVector) {
+        standAtTick(soldier, destinationPosition, lookVector, 1.0);
+    }
+
     /**
      * @param soldier
      * @param destinationPosition Pass null to make the soldier use its own position
      * @param lookVector          Relative to soldier's eyes. I.e. A (0, 0, 1) makes
      *                            the soldier face due south, not at the point (0, 0
      *                            1)
+     * @param walkSpeed
      */
-    private static void standAtTick(Mob soldier, @Nullable Vec3 destinationPosition, @Nullable Vec3 lookVector) {
+    private static void standAtTick(Mob soldier, @Nullable Vec3 destinationPosition, @Nullable Vec3 lookVector,
+            double walkSpeed) {
 
         if (soldier == null) {
             return;
@@ -118,26 +124,30 @@ public class SoldierState {
         @Nonnull
         final var currentPosition = soldier.position();
 
-        final double positionRadius = 0.75;
+        final double positionRadius = 0.1;
         final boolean atDestination = (destinationPosition == null) || destinationPosition.subtract(currentPosition)
                 .horizontalDistanceSqr() < positionRadius * positionRadius;
 
         if (atDestination) {
             soldier.getNavigation().stop();
+            // PhalanxUtils.runCommand(soldier.level(), "say Hello, at destination",
+            // soldier.position());
         } else {
+            // PhalanxUtils.runCommand(soldier.level(), "say Hello, not yet at destination",
+            // soldier.position());
             final var nonnullDestination = Objects.requireNonNull(destinationPosition);
             // Null destination is impossible in this branch
             soldier.getNavigation().moveTo(nonnullDestination.x, nonnullDestination.y,
                     nonnullDestination.z, 1.0);
         }
 
-        if (atDestination && lookVector != null) {
+        if ((atDestination || soldier.getNavigation().isDone()) && lookVector != null) {
 
             @SuppressWarnings("null")
             @Nonnull
             final var lookPosition = soldier.getEyePosition().add(lookVector);
 
-            soldier.lookAt(EntityAnchorArgument.Anchor.EYES, lookPosition);
+            attentionForceLookIfUndisturbed(soldier, lookPosition);
         }
     }
 
@@ -153,7 +163,7 @@ public class SoldierState {
         final var offset = soldier.position().subtract(target.position()).normalize().scale(followDistance);
         final var movePosition = target.position().add(offset);
 
-        soldier.getNavigation().moveTo(movePosition.x, movePosition.y, movePosition.z, 1.3);
+        standAtTick(soldier, movePosition, /* offset.scale(-1) */ null, 1.3);
     }
 
     private static void attackEntity(Mob soldier, LivingEntity target) {
@@ -171,4 +181,65 @@ public class SoldierState {
         final var data = soldier.getPersistentData();
         return "\n" + data.getString(KEY_STATE_TYPE) + "\n" + data.getCompound(KEY_STATE_PAYLOAD).toString();
     }
+
+    private static void attentionForceLookIfUndisturbed(@Nonnull Mob mob, @Nonnull Vec3 lookPosition) {
+        // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is starting",
+        // targetPosition);
+        final var motionWithoutGravity = mob.getDeltaMovement().add(new Vec3(0, 0.07, 0)).length();
+        if (mob.onGround()
+                && motionWithoutGravity < 0.04
+                && mob.getLastDamageSource() == null
+                && !mob.isInWater()
+                && !mob.isInLava()
+                && !mob.isInPowderSnow
+                && !mob.isOnFire()) {
+
+            final String lookPosString = lookPosition.x + " " + lookPosition.y + " " + lookPosition.z;
+            PhalanxUtils.runCommandAsEntity(
+                    "/execute anchored eyes facing " + lookPosString
+                            + " run tp @s ~ ~ ~ ~ ~",
+                    mob);
+
+            // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is passing
+            // conditions", targetPosition);
+        }
+    }
+
+    // NOTE: This code did NOT work when it was tried!
+
+    // private static void forceLook(Mob mob, Vec3 target) {
+    // if (mob == null || target == null)
+    // return;
+
+    // final float yawSpeedDeg = mob.getHeadRotSpeed();
+    // final float pitchSpeedDeg = mob.getMaxHeadXRot();
+
+    // // --- copied from LookControl#getYRotD / getXRotD ---
+    // double dx = target.x - mob.getX();
+    // double dy = target.y - mob.getEyeY();
+    // double dz = target.z - mob.getZ();
+    // double distXZ = Math.sqrt(dx * dx + dz * dz);
+
+    // if (distXZ < 1.0E-5 && Math.abs(dy) < 1.0E-5) {
+    // return;
+    // }
+
+    // float desiredYaw = (float) (Mth.atan2(dz, dx) * (180F / (float) Math.PI)) -
+    // 90.0F;
+    // float desiredPitch = (float) (-(Mth.atan2(dy, distXZ) * (180F / (float)
+    // Math.PI)));
+
+    // // mob.setYRot(rotateTowards(mob.getYRot(), desiredYaw, yawSpeedDeg));
+    // // mob.setXRot(rotateTowards(mob.getXRot(), desiredPitch, pitchSpeedDeg));
+
+    // PhalanxUtils.setRotation(mob, desiredYaw, desiredPitch);
+
+    // }
+
+    // private static float rotateTowards(float current, float target, float
+    // maxDelta) {
+    // float diff = Mth.degreesDifference(current, target);
+    // float clamped = Mth.clamp(diff, -maxDelta, maxDelta);
+    // return current + clamped;
+    // }
 }

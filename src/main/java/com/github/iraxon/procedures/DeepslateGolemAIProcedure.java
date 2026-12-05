@@ -1,43 +1,77 @@
 package com.github.iraxon.procedures;
 
-import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Mob;
+import java.util.List;
 
+import javax.annotation.Nullable;
+
+import com.github.iraxon.entity.ArmyStandardEntity;
+import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils;
 import com.github.iraxon.procedures.deepslate_golem_systems.PlayerLiegeUUID;
 import com.github.iraxon.procedures.deepslate_golem_systems.SoldierState;
-import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
+import com.github.iraxon.procedures.deepslate_golem_systems.StandardUUID;
+
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.LevelAccessor;
 
 public class DeepslateGolemAIProcedure {
 
 	public static void execute(LevelAccessor world, double x, double y, double z, @Nullable Entity entity) {
-		if (entity instanceof Mob m && PlayerLiegeUUID.isSet(m))
-			SoldierState.soldierTick(m);
-	}
 
-	private static void inner_execute(@Nonnull Mob entity) {
+		// Prevent prohibited aggression
 
-		SoldierState.soldierTick(entity);
-
-		// All of this commented out code makes the soldier
-		// go back to the standard if it wanders too far
-
-		// final var pos = entity.position();
-
-		// @SuppressWarnings("null")
-		// final var standard = StandardUUID.get(entity)
-		// .flatMap(standardUUID -> PhalanxUtils.getEntityByUUID(entity.level(),
-		// ArmyStandardEntity.class, pos, 180, standardUUID));
-		// standard.ifPresent(st -> {
-		// @SuppressWarnings("null")
-		// @Nonnull
-		// final var st_pos = st.position();
-		// if (!pos.closerThan(st_pos, 20)) {
-		// entity.getNavigation().moveTo(st_pos.x, st_pos.y, st_pos.z, 1);
+		// if (entity instanceof Mob l) {
+		// 	final var target = l.getTarget();
+		// 	if (target instanceof ArmyStandardEntity || PlayerLiegeUUID.areAllies(l, target)) {
+		// 		l.setTarget(null);
+		// 	}
 		// }
-		// });
+
+		if (entity instanceof ArmyStandardEntity s && PlayerLiegeUUID.isSet(s)) {
+
+			final String standardUUID = s.getStringUUID();
+
+			@SuppressWarnings("null")
+			final List<Mob> subordinates = PhalanxUtils.getEntitiesWithPredicate(
+					world,
+					Mob.class,
+					s.position(),
+					180,
+					e -> StandardUUID.get(e).filter(standardUUID::equals).isPresent()).sorted((a, b) -> {
+						return a.getStringUUID().compareTo(b.getStringUUID());
+					}).toList();
+
+			Mob previous = s;
+			for (Mob current : subordinates) {
+				SoldierState.soldierFollow(current, previous);
+				previous = current;
+			}
+
+		} else if (entity instanceof Mob m && PlayerLiegeUUID.isSet(m)) {
+			SoldierState.soldierTick(m);
+		}
 	}
+
+	// private static void inner_execute(@Nonnull Mob entity) {
+
+	// // All of this commented out code makes the soldier
+	// // go back to the standard if it wanders too far
+
+	// // final var pos = entity.position();
+
+	// // @SuppressWarnings("null")
+	// // final var standard = StandardUUID.get(entity)
+	// // .flatMap(standardUUID -> PhalanxUtils.getEntityByUUID(entity.level(),
+	// // ArmyStandardEntity.class, pos, 180, standardUUID));
+	// // standard.ifPresent(st -> {
+	// // @SuppressWarnings("null")
+	// // @Nonnull
+	// // final var st_pos = st.position();
+	// // if (!pos.closerThan(st_pos, 20)) {
+	// // entity.getNavigation().moveTo(st_pos.x, st_pos.y, st_pos.z, 1);
+	// // }
+	// // });
+	// }
 }
 
 // AI.common_ai(entity);
