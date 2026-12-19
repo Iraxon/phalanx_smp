@@ -12,6 +12,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import com.github.iraxon.entity.ArmyStandardEntity;
+import com.github.iraxon.procedures.deepslate_golem_systems.Ranks;
 import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils;
 import com.github.iraxon.procedures.deepslate_golem_systems.PlayerLiegeUUID;
 import com.github.iraxon.procedures.deepslate_golem_systems.StandardUUID;
@@ -43,7 +44,7 @@ public class ArmyStandardRightclickedOnEntityProcedure {
 
 				// Skeleton
 				PhalanxUtils.runCommand(world,
-						"summon skeleton ~ ~ ~ {HandItems:[{id:\"minecraft:bow\",Count:1b},{}],ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",Count:1b,tag:{Unbreakable:1b,Enchantments:[{id:\"minecraft:vanishing_curse\",lvl:1s}]}}],ArmorDropChances:[0.085F,0.085F,0.085F,0.000F]}",
+						"summon skeleton ~ ~ ~ {HandItems:[{id:\"minecraft:air\",Count:1b},{}],ArmorItems:[{},{},{},{id:\"minecraft:golden_helmet\",Count:1b,tag:{Unbreakable:1b,Enchantments:[{id:\"minecraft:vanishing_curse\",lvl:1s}]}}],ArmorDropChances:[0.085F,0.085F,0.085F,0.000F]}",
 						standard_pos);
 				final Optional<Skeleton> new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
 						world,
@@ -56,6 +57,7 @@ public class ArmyStandardRightclickedOnEntityProcedure {
 				new_soldier.ifPresent(g -> {
 					PlayerLiegeUUID.tryProgramLoyalty(g, player);
 					StandardUUID.tryAssignStandard(g, standard);
+					Ranks.makeCommander(g);
 				});
 			} else {
 				PlayerLiegeUUID.tryProgramLoyalty(standard, player);

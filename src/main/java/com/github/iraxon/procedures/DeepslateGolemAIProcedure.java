@@ -8,7 +8,7 @@ import com.github.iraxon.entity.ArmyStandardEntity;
 import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils;
 import com.github.iraxon.procedures.deepslate_golem_systems.PlayerLiegeUUID;
 import com.github.iraxon.procedures.deepslate_golem_systems.SoldierState;
-import com.github.iraxon.procedures.deepslate_golem_systems.StandardUUID;
+import com.github.iraxon.procedures.deepslate_golem_systems.CommanderUUID;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -21,10 +21,11 @@ public class DeepslateGolemAIProcedure {
 		// Prevent prohibited aggression
 
 		// if (entity instanceof Mob l) {
-		// 	final var target = l.getTarget();
-		// 	if (target instanceof ArmyStandardEntity || PlayerLiegeUUID.areAllies(l, target)) {
-		// 		l.setTarget(null);
-		// 	}
+		// final var target = l.getTarget();
+		// if (target instanceof ArmyStandardEntity || PlayerLiegeUUID.areAllies(l,
+		// target)) {
+		// l.setTarget(null);
+		// }
 		// }
 
 		if (entity instanceof ArmyStandardEntity s && PlayerLiegeUUID.isSet(s)) {
@@ -37,7 +38,7 @@ public class DeepslateGolemAIProcedure {
 					Mob.class,
 					s.position(),
 					180,
-					e -> StandardUUID.get(e).filter(standardUUID::equals).isPresent()).sorted((a, b) -> {
+					e -> CommanderUUID.get(e).filter(standardUUID::equals).isPresent()).sorted((a, b) -> {
 						return a.getStringUUID().compareTo(b.getStringUUID());
 					}).toList();
 
