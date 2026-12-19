@@ -54,8 +54,6 @@ public class SoldierState {
         var payload = new CompoundTag();
         payload.putString(KEY_FOLLOW_STATE_TARGET, Objects.requireNonNull(followTarget.getStringUUID()));
         data.put(KEY_STATE_PAYLOAD, payload);
-
-        soldier.canAttack(followTarget)
     }
 
     public static void soldierHalt(Mob soldier) {
