@@ -7,6 +7,8 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+import com.github.iraxon.entity.ArmyStandardEntity;
+
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 
@@ -115,7 +117,8 @@ public class OrderInputManager {
                 Mob.class,
                 orderIssuer.position(),
                 128,
-                entity -> PlayerLiegeUUID.get(entity).filter(issuerUUID::equals)
-                        .isPresent());
+                entity -> (entity instanceof ArmyStandardEntity || Ranks.isCommander(entity))
+                        && PlayerLiegeUUID.get(entity).filter(issuerUUID::equals)
+                                .isPresent());
     }
 }

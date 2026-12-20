@@ -5,10 +5,9 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 import com.github.iraxon.entity.ArmyStandardEntity;
-import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils;
 import com.github.iraxon.procedures.deepslate_golem_systems.PlayerLiegeUUID;
 import com.github.iraxon.procedures.deepslate_golem_systems.SoldierState;
-import com.github.iraxon.procedures.deepslate_golem_systems.CommanderUUID;
+import com.github.iraxon.procedures.deepslate_golem_systems.SoldierState.ArmyUnit;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -30,25 +29,11 @@ public class DeepslateGolemAIProcedure {
 
 		if (entity instanceof ArmyStandardEntity s && PlayerLiegeUUID.isSet(s)) {
 
-			final String standardUUID = s.getStringUUID();
+			final List<? extends ArmyUnit> units = SoldierState.getUnits(s);
 
-			@SuppressWarnings("null")
-			final List<Mob> subordinates = PhalanxUtils.getEntitiesWithPredicate(
-					world,
-					Mob.class,
-					s.position(),
-					180,
-					e -> CommanderUUID.get(e).filter(standardUUID::equals).isPresent()).sorted((a, b) -> {
-						return a.getStringUUID().compareTo(b.getStringUUID());
-					}).toList();
-
-			Mob previous = s;
-			for (Mob current : subordinates) {
-				SoldierState.soldierFollow(current, previous);
-				previous = current;
-			}
-
-		} else if (entity instanceof Mob m && PlayerLiegeUUID.isSet(m)) {
+		}
+		// Separated so Army standards also obey orders
+		if (entity instanceof Mob m && PlayerLiegeUUID.isSet(m)) {
 			SoldierState.soldierTick(m);
 		}
 	}

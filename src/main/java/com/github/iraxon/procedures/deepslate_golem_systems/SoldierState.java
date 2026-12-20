@@ -1,10 +1,12 @@
 package com.github.iraxon.procedures.deepslate_golem_systems;
 
+import java.util.List;
 import java.util.Objects;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+import com.github.iraxon.entity.ArmyStandardEntity;
 import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils.Vec3NBT;
 
 import net.minecraft.nbt.CompoundTag;
@@ -43,6 +45,8 @@ public class SoldierState {
         Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_MOVE_POSITION, moveTarget);
         Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR, lookVector);
         data.put(KEY_STATE_PAYLOAD, payload);
+
+        makeSubordinatesFollowIfCommander(soldier);
     }
 
     public static void soldierFollow(Mob soldier, LivingEntity followTarget) {
@@ -54,6 +58,8 @@ public class SoldierState {
         var payload = new CompoundTag();
         payload.putString(KEY_FOLLOW_STATE_TARGET, Objects.requireNonNull(followTarget.getStringUUID()));
         data.put(KEY_STATE_PAYLOAD, payload);
+
+        makeSubordinatesFollowIfCommander(soldier);
     }
 
     public static void soldierHalt(Mob soldier) {
@@ -63,6 +69,28 @@ public class SoldierState {
         final var data = soldier.getPersistentData();
         data.putString(KEY_STATE_TYPE, STATE_TYPE_STRING_HALT);
         data.remove(KEY_STATE_PAYLOAD);
+
+        makeSubordinatesFollowIfCommander(soldier);
+
+    }
+
+    private static void makeSubordinatesFollowIfCommander(@Nullable Mob maybeCommander) {
+
+        if (maybeCommander instanceof ArmyStandardEntity s) {
+
+            ArmyUnit previous = new ArmyStandardUnit(s);
+            for (ArmyUnit current : getUnits(s)) {
+                current.formColumnFollowing(previous);
+                previous = current;
+            }
+
+        } else if (maybeCommander != null && Ranks.isCommander(maybeCommander)) {
+
+            final NormalUnit unit = NormalUnit.of(maybeCommander);
+
+            unit.formColumn();
+        }
+
     }
 
     public static void soldierTick(Mob soldier) {
@@ -240,4 +268,82 @@ public class SoldierState {
     // float clamped = Mth.clamp(diff, -maxDelta, maxDelta);
     // return current + clamped;
     // }
+
+    public static List<? extends ArmyUnit> getUnits(@Nonnull ArmyStandardEntity standard) {
+        return Ranks.getSubordinates(standard).orElse(List.of()).stream()
+                .map(NormalUnit::of).toList();
+    }
+
+    public static interface ArmyUnit {
+
+        /**
+         * Get the trailing mob in this commander's unit, who should be followed by the
+         * next in column
+         */
+        public Mob getTrailingSoldier();
+
+        public void formColumn();
+
+        public void formColumnFollowing(ArmyUnit followTarget);
+
+        public void formColumnFollowing(LivingEntity entity);
+    }
+
+    public static record NormalUnit(@Nonnull Mob commander, List<Mob> subordinates)
+            implements ArmyUnit {
+
+        public static NormalUnit of(@Nonnull Mob commander) {
+            return new NormalUnit(commander, Ranks.getSubordinates(commander).orElse(List.of()));
+        }
+
+        public Mob getTrailingSoldier() {
+            final var size = subordinates.size();
+            if (size >= 1) {
+                return subordinates.get(size - 1);
+            }
+            return commander;
+        }
+
+        public void formColumn() {
+            Mob previous = commander;
+            for (Mob current : subordinates) {
+                SoldierState.soldierFollow(current, previous);
+                previous = current;
+            }
+        }
+
+        public void formColumnFollowing(ArmyUnit followTarget) {
+            final Mob trailing = followTarget.getTrailingSoldier();
+            SoldierState.soldierFollow(commander, trailing);
+
+            formColumn();
+        }
+
+        public void formColumnFollowing(LivingEntity followTarget) {
+            SoldierState.soldierFollow(commander, followTarget);
+
+            formColumn();
+        }
+    }
+
+    public static record ArmyStandardUnit(@Nonnull ArmyStandardEntity standard)
+            implements ArmyUnit {
+
+        public Mob getTrailingSoldier() {
+            return standard;
+        }
+
+        public void formColumn() {
+            // A unit of one does not need to do anything to form column
+        }
+
+        public void formColumnFollowing(ArmyUnit followTarget) {
+            SoldierState.soldierFollow(standard, followTarget.getTrailingSoldier());
+        }
+
+        public void formColumnFollowing(LivingEntity followTarget) {
+            SoldierState.soldierFollow(standard, followTarget);
+        }
+
+    }
 }
