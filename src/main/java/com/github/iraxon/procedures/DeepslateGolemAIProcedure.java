@@ -1,14 +1,10 @@
 package com.github.iraxon.procedures;
 
-import java.util.List;
-
 import javax.annotation.Nullable;
 
 import com.github.iraxon.entity.ArmyStandardEntity;
 import com.github.iraxon.procedures.deepslate_golem_systems.PlayerLiegeUUID;
 import com.github.iraxon.procedures.deepslate_golem_systems.SoldierState;
-import com.github.iraxon.procedures.deepslate_golem_systems.SoldierState.ArmyUnit;
-
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.LevelAccessor;
@@ -29,7 +25,7 @@ public class DeepslateGolemAIProcedure {
 
 		if (entity instanceof ArmyStandardEntity s && PlayerLiegeUUID.isSet(s)) {
 
-			final List<? extends ArmyUnit> units = SoldierState.getUnits(s);
+			// final List<? extends ArmyUnit> units = SoldierState.getUnits(s);
 
 		}
 		// Separated so Army standards also obey orders
