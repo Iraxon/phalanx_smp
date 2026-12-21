@@ -11,6 +11,7 @@ import com.github.iraxon.entity.ArmyStandardEntity;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 
 public class OrderInputManager {
 
@@ -100,25 +101,23 @@ public class OrderInputManager {
     private static void processOrder(@Nonnull String orderCodeString, @Nonnull Order order,
             @Nullable Entity orderIssuer) {
 
-        if (orderIssuer == null) {
-            return;
+        if (orderIssuer instanceof Player p) {
+            findOrderRecipient(p).ifPresentOrElse(
+                    recipient -> Order.issueOrder(order, recipient, orderIssuer),
+                    () -> PhalanxUtils.sendMessage(orderIssuer, "No recipient for order: " + orderCodeString));
         }
-        findOrderRecipient(orderIssuer).ifPresentOrElse(
-                recipient -> Order.issueOrder(order, recipient, orderIssuer),
-                () -> PhalanxUtils.sendMessage(orderIssuer, "No recipient for order: " + orderCodeString));
 
     }
 
     @SuppressWarnings("null")
-    private static Optional<Mob> findOrderRecipient(@Nonnull Entity orderIssuer) {
+    private static Optional<Mob> findOrderRecipient(@Nonnull Player orderIssuer) {
         final String issuerUUID = orderIssuer.getStringUUID();
         return PhalanxUtils.getNearestEntityWithPredicate(
                 orderIssuer.level(),
                 Mob.class,
                 orderIssuer.position(),
                 128,
-                entity -> (entity instanceof ArmyStandardEntity || Ranks.isCommander(entity))
-                        && PlayerLiegeUUID.get(entity).filter(issuerUUID::equals)
-                                .isPresent());
+                entity -> ((entity instanceof ArmyStandardEntity || Ranks.isCommander(entity))
+                        && PlayerLiegeUUID.isLoyalTo(entity, issuerUUID)));
     }
 }
