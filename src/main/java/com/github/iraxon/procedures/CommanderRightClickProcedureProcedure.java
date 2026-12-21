@@ -6,6 +6,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 import com.github.iraxon.procedures.deepslate_golem_systems.CommanderUUID;
+import com.github.iraxon.procedures.deepslate_golem_systems.Commands;
 import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils;
 import com.github.iraxon.procedures.deepslate_golem_systems.PlayerLiegeUUID;
 import com.github.iraxon.procedures.deepslate_golem_systems.Ranks;
@@ -51,7 +52,7 @@ public class CommanderRightClickProcedureProcedure {
 
 					// Skeleton
 					PhalanxUtils.runCommand(world,
-							"summon skeleton ~ ~ ~ {HandItems:[{id:\"minecraft:bow\",Count:1b},{}],ArmorItems:[{},{},{},{id:\"minecraft:iron_helmet\",Count:1b,tag:{Unbreakable:1b,Enchantments:[{id:\"minecraft:vanishing_curse\",lvl:1s}]}}],ArmorDropChances:[0.085F,0.085F,0.085F,0.000F]}",
+							Commands.SUMMON_SKELETON_SOLDIER,
 							commander_pos);
 					final Optional<Skeleton> new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
 							world,
