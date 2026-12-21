@@ -53,6 +53,8 @@ public class Ranks {
             @SuppressWarnings("null")
             @Nonnull
             final var pos = commanderOfInterest.position();
+            @SuppressWarnings("null")
+            @Nonnull
             final String interestUUID = commanderOfInterest.getStringUUID();
 
             // If the entity is an army standard, find commanders who have it as their
@@ -63,7 +65,7 @@ public class Ranks {
                         Mob.class,
                         pos,
                         180,
-                        e -> Ranks.isCommander(e) && StandardUUID.get(e).filter(interestUUID::equals).isPresent())
+                        e -> Ranks.isCommander(e) && StandardUUID.isAssignedTo(e, interestUUID))
                         .sorted((a, b) -> {
                             return a.getStringUUID().compareTo(b.getStringUUID());
                         }).toList());
@@ -75,7 +77,7 @@ public class Ranks {
                     Mob.class,
                     pos,
                     90,
-                    e -> CommanderUUID.get(e).filter(interestUUID::equals).isPresent()).sorted((a, b) -> {
+                    e -> CommanderUUID.isAssignedTo(e, interestUUID)).sorted((a, b) -> {
                         return a.getStringUUID().compareTo(b.getStringUUID());
                     }).toList());
         } else {
