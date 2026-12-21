@@ -13,7 +13,7 @@
       "fixedValue": false
     },
     "solidBoundingBox": {
-      "fixedValue": true
+      "fixedValue": false
     },
     "visualScale": {
       "fixedValue": 2.0

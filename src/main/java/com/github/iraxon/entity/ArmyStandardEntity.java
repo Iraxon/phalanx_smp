@@ -132,16 +132,6 @@ public class ArmyStandardEntity extends Monster {
 	}
 
 	@Override
-	public boolean canCollideWith(Entity entity) {
-		return true;
-	}
-
-	@Override
-	public boolean canBeCollidedWith() {
-		return true;
-	}
-
-	@Override
 	public EntityDimensions getDimensions(Pose pose) {
 		return super.getDimensions(pose).scale(2f);
 	}
