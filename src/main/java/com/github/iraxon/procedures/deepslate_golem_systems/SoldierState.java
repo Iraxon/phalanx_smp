@@ -245,7 +245,7 @@ public class SoldierState {
             return;
         }
 
-        final var followDistance = 1.5;
+        final var followDistance = 1.0;
 
         @SuppressWarnings("null")
         @Nonnull
