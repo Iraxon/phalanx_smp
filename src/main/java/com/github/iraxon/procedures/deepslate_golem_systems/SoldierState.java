@@ -1,6 +1,8 @@
 package com.github.iraxon.procedures.deepslate_golem_systems;
 
+import java.util.Iterator;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Objects;
 
 import javax.annotation.Nonnull;
@@ -13,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -46,7 +49,7 @@ public class SoldierState {
         Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR, lookVector);
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        makeSubordinatesFollowIfCommander(soldier);
+        makeColumnIfCommander(soldier);
     }
 
     public static void soldierFollow(Mob soldier, LivingEntity followTarget) {
@@ -59,7 +62,7 @@ public class SoldierState {
         payload.putString(KEY_FOLLOW_STATE_TARGET, Objects.requireNonNull(followTarget.getStringUUID()));
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        makeSubordinatesFollowIfCommander(soldier);
+        makeColumnIfCommander(soldier);
     }
 
     public static void soldierHalt(Mob soldier) {
@@ -70,11 +73,11 @@ public class SoldierState {
         data.putString(KEY_STATE_TYPE, STATE_TYPE_STRING_HALT);
         data.remove(KEY_STATE_PAYLOAD);
 
-        makeSubordinatesFollowIfCommander(soldier);
+        makeSquareIfCommander(soldier);
 
     }
 
-    private static void makeSubordinatesFollowIfCommander(@Nullable Mob maybeCommander) {
+    private static void makeColumnIfCommander(@Nullable Mob maybeCommander) {
 
         if (maybeCommander instanceof ArmyStandardEntity s) {
 
@@ -89,6 +92,22 @@ public class SoldierState {
             final NormalUnit unit = NormalUnit.of(maybeCommander);
 
             unit.formColumn();
+        }
+
+    }
+
+    private static void makeSquareIfCommander(@Nullable Mob maybeCommander) {
+
+        if (maybeCommander instanceof ArmyStandardEntity s) {
+            for (ArmyUnit current : getUnits(s)) {
+                current.formSquare(null);
+            }
+
+        } else if (maybeCommander != null && Ranks.isCommander(maybeCommander)) {
+
+            final NormalUnit unit = NormalUnit.of(maybeCommander);
+
+            unit.formSquare(null);
         }
 
     }
@@ -150,9 +169,9 @@ public class SoldierState {
         @Nonnull
         final var currentPosition = soldier.position();
 
-        final double positionRadius = 0.1;
+        final double POSITION_RADIUS = 1.5;
         final boolean atDestination = (destinationPosition == null) || destinationPosition.subtract(currentPosition)
-                .horizontalDistanceSqr() < positionRadius * positionRadius;
+                .lengthSqr() < POSITION_RADIUS * POSITION_RADIUS;
 
         if (atDestination) {
             soldier.getNavigation().stop();
@@ -164,16 +183,60 @@ public class SoldierState {
             final var nonnullDestination = Objects.requireNonNull(destinationPosition);
             // Null destination is impossible in this branch
             soldier.getNavigation().moveTo(nonnullDestination.x, nonnullDestination.y,
-                    nonnullDestination.z, 1.0);
+                    nonnullDestination.z, walkSpeed);
         }
 
-        if ((atDestination || soldier.getNavigation().isDone()) && lookVector != null) {
+        final boolean navigationStoppedByVanilla = soldier.getNavigation().isDone();
+
+        if ((atDestination || navigationStoppedByVanilla) && lookVector != null) {
 
             @SuppressWarnings("null")
             @Nonnull
             final var lookPosition = soldier.getEyePosition().add(lookVector);
 
-            attentionForceLookIfUndisturbed(soldier, lookPosition);
+            attentionForceLookIfUndisturbed(soldier,
+                    destinationPosition == null ? soldier.position() : destinationPosition, lookPosition);
+        }
+    }
+
+    @Nonnull
+    private static final Vec3 ANTIGRAVITY = new Vec3(0, 0.07, 0);
+
+    private static void attentionForceLookIfUndisturbed(@Nonnull Mob mob, @Nonnull Vec3 destination,
+            @Nonnull Vec3 lookPosition) {
+        // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is starting",
+        // targetPosition);
+        final var motionWithoutGravity = mob.getDeltaMovement().add(ANTIGRAVITY).length();
+        if (mob.onGround()
+                && motionWithoutGravity < 0.04
+                && mob.getLastDamageSource() == null
+                && !mob.isInWater()
+                && !mob.isInLava()
+                && !mob.isInPowderSnow
+                && !mob.isOnFire()) {
+
+            final Vec3 forwardError = destination.subtract(mob.position());
+            final Vec3 nudge = new Vec3(forwardError.x, 0, forwardError.z).normalize()
+                    .scale(Math.min(0.25, forwardError.horizontalDistance()));
+
+            Vec3 placePos = mob.position().add(nudge);
+            final AABB newBox = mob.getBoundingBox().move(nudge);
+
+            // Check for collisions at nudged position
+            if (!mob.level().noCollision(mob, newBox)) {
+                placePos = mob.position();
+            }
+
+            final String placePosString = placePos.x + " " + placePos.y + " " + placePos.z;
+            final String lookPosString = lookPosition.x + " " + lookPosition.y + " " + lookPosition.z;
+
+            PhalanxUtils.runCommandAsEntity(
+                    "/execute positioned " + placePosString + " anchored eyes facing " + lookPosString
+                            + " run tp @s ~ ~ ~ ~ ~",
+                    mob);
+
+            // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is passing
+            // conditions", targetPosition);
         }
     }
 
@@ -182,14 +245,14 @@ public class SoldierState {
             return;
         }
 
-        final var followDistance = 0.5;
+        final var followDistance = 1.5;
 
         @SuppressWarnings("null")
         @Nonnull
         final var offset = soldier.position().subtract(target.position()).normalize().scale(followDistance);
         final var movePosition = target.position().add(offset);
 
-        standAtTick(soldier, movePosition, /* offset.scale(-1) */ null, 1.3);
+        standAtTick(soldier, movePosition, offset.scale(-1), 1.3);
     }
 
     private static void attackEntity(Mob soldier, LivingEntity target) {
@@ -206,29 +269,6 @@ public class SoldierState {
         }
         final var data = soldier.getPersistentData();
         return "\n" + data.getString(KEY_STATE_TYPE) + "\n" + data.getCompound(KEY_STATE_PAYLOAD).toString();
-    }
-
-    private static void attentionForceLookIfUndisturbed(@Nonnull Mob mob, @Nonnull Vec3 lookPosition) {
-        // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is starting",
-        // targetPosition);
-        final var motionWithoutGravity = mob.getDeltaMovement().add(new Vec3(0, 0.07, 0)).length();
-        if (mob.onGround()
-                && motionWithoutGravity < 0.04
-                && mob.getLastDamageSource() == null
-                && !mob.isInWater()
-                && !mob.isInLava()
-                && !mob.isInPowderSnow
-                && !mob.isOnFire()) {
-
-            final String lookPosString = lookPosition.x + " " + lookPosition.y + " " + lookPosition.z;
-            PhalanxUtils.runCommandAsEntity(
-                    "/execute anchored eyes facing " + lookPosString
-                            + " run tp @s ~ ~ ~ ~ ~",
-                    mob);
-
-            // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is passing
-            // conditions", targetPosition);
-        }
     }
 
     // NOTE: This code did NOT work when it was tried!
@@ -287,6 +327,8 @@ public class SoldierState {
         public void formColumnFollowing(ArmyUnit followTarget);
 
         public void formColumnFollowing(LivingEntity entity);
+
+        public void formSquare(@Nullable Double rot);
     }
 
     public static record NormalUnit(@Nonnull Mob commander, List<Mob> subordinates)
@@ -324,6 +366,63 @@ public class SoldierState {
 
             formColumn();
         }
+
+        @SuppressWarnings("null")
+        public void formSquare(@Nullable Double rot) {
+            // Commented out to avoid infinite recursion.
+            // It is assumed this has already been done.
+            // soldierHalt(commander);
+
+            final float yaw = rot == null ? commander.getYRot() : rot.floatValue();
+
+            final Vec3 forward = Vec3.directionFromRotation(0, yaw).normalize().scale(1.5);
+            final Vec3 right = Vec3.directionFromRotation(0, yaw + 90).normalize().scale(1.5);
+            final Vec3 origin = commander.position().subtract(forward.scale(5));
+
+            final int soldierCount = subordinates.size();
+            final int leftovers = soldierCount % 5;
+
+            final List<Mob> mainFormationSoldiers = subordinates.subList(0, soldierCount - leftovers);
+            final List<Mob> leftoverSoldiers = subordinates.subList(soldierCount - leftovers, soldierCount);
+
+            final Iterator<Mob> mainFormationSoldiersIterator = mainFormationSoldiers.iterator();
+            final Iterator<Mob> leftoverSoldiersIterator = leftoverSoldiers.iterator();
+
+            final int halfColumnWidth = 2; // Cannot be changed without altering leftovers logic
+            final int rowsCount = mainFormationSoldiers.size() / 5;
+
+            // Place the commander
+            soldierMove(commander, origin, forward);
+            // The soldierMove column doesn't happen because we override it
+            // with the move orders below
+
+            final int FIRST_ROW_OFFSET = 3;
+
+            // Place main body of troops
+            try {
+                for (int row = FIRST_ROW_OFFSET; row < FIRST_ROW_OFFSET + rowsCount; row++) {
+                    for (int column = -halfColumnWidth; column <= halfColumnWidth; column++) {
+                        soldierMove(mainFormationSoldiersIterator.next(),
+                                origin.add(forward.scale(row).add(right.scale(column))), forward);
+                    }
+                }
+            } catch (NoSuchElementException e) {
+            }
+
+            // Place leftovers around commander
+            try {
+                soldierMove(leftoverSoldiersIterator.next(),
+                        origin.add(forward.scale(-1).add(right.scale(1))), forward);
+                soldierMove(leftoverSoldiersIterator.next(),
+                        origin.add(forward.scale(-1).add(right.scale(-1))), forward);
+                soldierMove(leftoverSoldiersIterator.next(),
+                        origin.add(forward.scale(1).add(right.scale(-1))), forward);
+                soldierMove(leftoverSoldiersIterator.next(),
+                        origin.add(forward.scale(1).add(right.scale(1))), forward);
+            } catch (NoSuchElementException e) {
+            }
+
+        }
     }
 
     public static record ArmyStandardUnit(@Nonnull ArmyStandardEntity standard)
@@ -338,11 +437,17 @@ public class SoldierState {
         }
 
         public void formColumnFollowing(ArmyUnit followTarget) {
-            SoldierState.soldierFollow(standard, followTarget.getTrailingSoldier());
+            // Commented out for infinite recursion avoidance
+            // SoldierState.soldierFollow(standard, followTarget.getTrailingSoldier());
         }
 
         public void formColumnFollowing(LivingEntity followTarget) {
-            SoldierState.soldierFollow(standard, followTarget);
+            // Infinite recursion avoidance
+            // SoldierState.soldierFollow(standard, followTarget);
+        }
+
+        public void formSquare(@Nullable Double rot) {
+            SoldierState.soldierHalt(standard);
         }
 
     }
