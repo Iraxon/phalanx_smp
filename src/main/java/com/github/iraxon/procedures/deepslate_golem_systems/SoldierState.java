@@ -143,6 +143,27 @@ public class SoldierState {
 
     }
 
+    @SuppressWarnings("null")
+    public static Vec3 getDesiredPosition(@Nonnull Mob soldier) {
+        final String typeString;
+        final CompoundTag payload;
+        {
+            final var data = soldier.getPersistentData();
+            typeString = data.getString(KEY_STATE_TYPE);
+            payload = Objects.requireNonNull(data.getCompound(KEY_STATE_PAYLOAD));
+        }
+        return switch (typeString) {
+            case STATE_TYPE_STRING_MOVE -> Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_MOVE_POSITION);
+            case STATE_TYPE_STRING_FOLLOW -> PhalanxUtils.getEntityByUUID(
+                    Objects.requireNonNull(soldier.level()),
+                    LivingEntity.class,
+                    Objects.requireNonNull(soldier.position()), 64,
+                    payload.getString(KEY_FOLLOW_STATE_TARGET)).map(LivingEntity::position)
+                    .orElse(soldier.position());
+            default -> soldier.position();
+        };
+    }
+
     /**
      * Main entry point to be run every tick
      *
@@ -153,13 +174,9 @@ public class SoldierState {
             return;
         }
 
-        final String typeString;
-        final CompoundTag payload;
-        {
-            final var data = soldier.getPersistentData();
-            typeString = data.getString(KEY_STATE_TYPE);
-            payload = Objects.requireNonNull(data.getCompound(KEY_STATE_PAYLOAD));
-        }
+        @SuppressWarnings("null")
+        @Nonnull
+        final Vec3 desiredPosition = getDesiredPosition(soldier);
 
         // Target stuff
 
@@ -187,19 +204,6 @@ public class SoldierState {
                 });
             }
 
-            @SuppressWarnings("null")
-            @Nonnull
-            final Vec3 desiredPosition = switch (typeString) {
-                case STATE_TYPE_STRING_MOVE -> Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_MOVE_POSITION);
-                case STATE_TYPE_STRING_FOLLOW -> PhalanxUtils.getEntityByUUID(
-                        Objects.requireNonNull(soldier.level()),
-                        LivingEntity.class,
-                        Objects.requireNonNull(soldier.position()), 64,
-                        payload.getString(KEY_FOLLOW_STATE_TARGET)).map(LivingEntity::position)
-                        .orElse(soldier.position());
-                default -> soldier.position();
-            };
-
             final var target = soldier.getTarget();
             if (target != null) {
                 final var attackLeashRangeSqr = soldier instanceof Skeleton
@@ -213,9 +217,17 @@ public class SoldierState {
             }
         }
 
+        final String typeString;
+        final CompoundTag payload;
+        {
+            final var data = soldier.getPersistentData();
+            typeString = data.getString(KEY_STATE_TYPE);
+            payload = Objects.requireNonNull(data.getCompound(KEY_STATE_PAYLOAD));
+        }
+
         switch (typeString) {
             case STATE_TYPE_STRING_MOVE -> {
-                final var moveTarget = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_MOVE_POSITION);
+                final var moveTarget = desiredPosition;
                 final var lookVector = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR);
                 standAtTick(soldier, moveTarget, lookVector, 1.3);
             }
