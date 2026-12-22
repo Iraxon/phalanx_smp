@@ -127,14 +127,14 @@ public class SoldierState {
 
         if (maybeCommander instanceof ArmyStandardEntity s) {
             for (ArmyUnit current : getUnits(s)) {
-                current.formSquare(null);
+                current.formBlock(null);
             }
 
         } else if (maybeCommander != null && Ranks.isCommander(maybeCommander)) {
 
             final NormalUnit unit = NormalUnit.of(maybeCommander);
 
-            unit.formSquare(null);
+            unit.formBlock(null);
         }
 
     }
@@ -410,7 +410,7 @@ public class SoldierState {
 
         public void formColumnFollowing(LivingEntity entity);
 
-        public void formSquare(@Nullable Double rot);
+        public void formBlock(@Nullable Double rot);
     }
 
     public static record NormalUnit(@Nonnull Mob commander, List<Mob> subordinates)
@@ -450,7 +450,7 @@ public class SoldierState {
         }
 
         @SuppressWarnings("null")
-        public void formSquare(@Nullable Double rot) {
+        public void formBlock(@Nullable Double rot) {
 
             // 1 2 3 4 5 <--- C
             // 1 2 3 4 5
@@ -469,7 +469,7 @@ public class SoldierState {
             final List<Mob> bodyguardSoldiers = subordinates.subList(soldierCount - bodyguardCount, soldierCount);
 
             final int halfColumnWidth = 2; // Cannot be changed without altering bodyguard logic
-            final int mainRowsCount = mainFormationSoldiers.size() / 5;
+            final int mainRowsCount = mainFormationSoldiers.size() / 5; // Likewise
 
             final int first_row_offset = bodyguardCount > 2 ? 3 : 2; // Less room needed if no leftovers are standing in
             // front of commander
@@ -480,8 +480,12 @@ public class SoldierState {
             final Vec3 forward = Vec3.directionFromRotation(0, yaw).normalize().scale(1.5);
             final Vec3 right = Vec3.directionFromRotation(0, yaw + 90).normalize().scale(1.5);
             final Vec3 front_center = commander.position();
-            final Vec3 offset = forward.reverse().scale((mainRowsCount - 1) + (bodyguardCount > 2 ? 3 : 2));
-            final Vec3 origin = front_center.add(offset);
+
+            final int commander_offset = ((bodyguardCount > 2 ? 1 : 0) // Space in front if enough bodyguards
+                    + (mainRowsCount > 0 ? 1 : 0) // Gap between main and bodyguard blocks
+                    + mainRowsCount); // Main block
+            final Vec3 commander_offset_vector = forward.reverse().scale(commander_offset);
+            final Vec3 origin = front_center.add(commander_offset_vector);
 
             // Place the formation so that the front rank is at the commander's previous
             // location
@@ -542,7 +546,7 @@ public class SoldierState {
             // SoldierState.soldierFollow(standard, followTarget);
         }
 
-        public void formSquare(@Nullable Double rot) {
+        public void formBlock(@Nullable Double rot) {
             SoldierState.soldierHalt(standard);
         }
 
