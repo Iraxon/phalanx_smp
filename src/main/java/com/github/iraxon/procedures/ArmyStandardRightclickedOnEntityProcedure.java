@@ -3,7 +3,9 @@ package com.github.iraxon.procedures;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.Optional;
@@ -43,22 +45,39 @@ public class ArmyStandardRightclickedOnEntityProcedure {
 				// golem -> golem != null
 				// && !PlayerLiegeUUID.isSet(golem));
 
-				// Skeleton
-				PhalanxUtils.runCommand(world,
-						Commands.SUMMON_SKELETON_COMMANDER,
-						standard_pos);
-				final Optional<Skeleton> new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
-						world,
-						Skeleton.class,
-						standard_pos,
-						1,
-						skeleton -> skeleton != null
-								&& !PlayerLiegeUUID.isSet(skeleton));
+				final Optional<? extends Mob> new_soldier;
 
-				new_soldier.ifPresent(g -> {
-					PlayerLiegeUUID.tryProgramLoyalty(g, player);
-					StandardUUID.tryAssignStandard(g, standard);
-					Ranks.makeCommander(g);
+				if (player.isCrouching()) {
+
+					// Skeleton
+					PhalanxUtils.runCommand(world,
+							Commands.SUMMON_SKELETON_COMMANDER,
+							standard_pos);
+					new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
+							world,
+							Skeleton.class,
+							standard_pos,
+							1,
+							skeleton -> skeleton != null
+									&& !PlayerLiegeUUID.isSet(skeleton));
+				} else {
+
+					PhalanxUtils.runCommand(world,
+							Commands.SUMMON_ZOMBIE_COMMANDER,
+							standard_pos);
+					new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
+							world,
+							Zombie.class,
+							standard_pos,
+							1,
+							zombie -> zombie != null
+									&& !PlayerLiegeUUID.isSet(zombie));
+				}
+
+				new_soldier.ifPresent(soldier -> {
+					PlayerLiegeUUID.tryProgramLoyalty(soldier, player);
+					StandardUUID.tryAssignStandard(soldier, standard);
+					Ranks.makeCommander(soldier);
 				});
 			} else {
 				PlayerLiegeUUID.tryProgramLoyalty(standard, player);

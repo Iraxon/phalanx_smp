@@ -16,6 +16,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -44,30 +45,45 @@ public class CommanderRightClickProcedureProcedure {
 			final var world = commander.level();
 			if (PlayerLiegeUUID.isLoyalTo(commander, player)) {
 
-				if (player.isCrouching()) {
+				final Optional<? extends Mob> new_soldier;
 
-					@SuppressWarnings("null")
-					@Nonnull
-					final Vec3 commander_pos = commander.position();
+				@SuppressWarnings("null")
+				@Nonnull
+				final Vec3 commander_pos = commander.position();
+
+				if (commander instanceof Skeleton) {
 
 					// Skeleton
 					PhalanxUtils.runCommand(world,
 							Commands.SUMMON_SKELETON_SOLDIER,
 							commander_pos);
-					final Optional<Skeleton> new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
+					new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
 							world,
 							Skeleton.class,
 							commander_pos,
 							1,
 							skeleton -> skeleton != null
 									&& !PlayerLiegeUUID.isSet(skeleton));
+				} else {
 
-					new_soldier.ifPresent(g -> {
-						PlayerLiegeUUID.tryProgramLoyalty(g, player);
-						StandardUUID.get(commander).ifPresent(c -> StandardUUID.set(g, c));
-						CommanderUUID.tryAssignCommander(g, commander);
-					});
+					PhalanxUtils.runCommand(world,
+							Commands.SUMMON_ZOMBIE_SOLDIER,
+							commander_pos);
+					new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
+							world,
+							Zombie.class,
+							commander_pos,
+							1,
+							zombie -> zombie != null
+									&& !PlayerLiegeUUID.isSet(zombie));
 				}
+
+				new_soldier.ifPresent(soldier -> {
+					PlayerLiegeUUID.tryProgramLoyalty(soldier, player);
+					StandardUUID.get(commander)
+							.ifPresent(commanderStandardUUID -> StandardUUID.set(soldier, commanderStandardUUID));
+					CommanderUUID.tryAssignCommander(soldier, commander);
+				});
 			} else {
 				PlayerLiegeUUID.tryProgramLoyalty(commander, player);
 			}
