@@ -132,12 +132,8 @@ public class PlayerLiegeUUID {
             return true;
         }
 
-        if (soldier instanceof Mob m && target instanceof Player p) {
-            final Optional<String> selfAllegiance = PlayerLiegeUUID.get(m);
-
-            if (selfAllegiance.filter(p.getStringUUID()::equals).isPresent()) {
-                return true;
-            }
+        if (soldier instanceof Mob m && target instanceof Player p && PlayerLiegeUUID.isLoyalTo(m, p)) {
+            return true;
         }
 
         if (soldier instanceof Mob m && target instanceof Mob t) {
