@@ -11,6 +11,7 @@ import javax.annotation.Nullable;
 import com.github.iraxon.entity.ArmyStandardEntity;
 import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils.Vec3NBT;
 
+import net.minecraft.commands.arguments.EntityAnchorArgument.Anchor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -288,13 +289,8 @@ public class SoldierState {
                 placePos = mob.position();
             }
 
-            final String placePosString = placePos.x + " " + placePos.y + " " + placePos.z;
-            final String lookPosString = lookPosition.x + " " + lookPosition.y + " " + lookPosition.z;
-
-            PhalanxUtils.runCommandAsEntity(
-                    "/execute positioned " + placePosString + " anchored eyes facing " + lookPosString
-                            + " run tp @s ~ ~ ~ ~ ~",
-                    mob);
+            mob.setPos(placePos);
+            mob.lookAt(Anchor.EYES, lookPosition);
 
             // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is passing
             // conditions", targetPosition);
@@ -430,38 +426,52 @@ public class SoldierState {
 
         @SuppressWarnings("null")
         public void formSquare(@Nullable Double rot) {
-            // Commented out to avoid infinite recursion.
-            // It is assumed this has already been done.
-            // soldierHalt(commander);
 
+            // 1 2 3 4 5 <--- C
+            // 1 2 3 4 5
+            // 1 2 3 4 5
+            //
+            // 3 4
+            // C
+            // 2 1
+
+            // Math to determine dimensions
+            final int soldierCount = subordinates.size();
+            final int bodyguardCount = soldierCount % 5; // If there aren't enough soldiers for another row, they get
+                                                         // assigned to guard the commander
+
+            final List<Mob> mainFormationSoldiers = subordinates.subList(0, soldierCount - bodyguardCount);
+            final List<Mob> bodyguardSoldiers = subordinates.subList(soldierCount - bodyguardCount, soldierCount);
+
+            final int halfColumnWidth = 2; // Cannot be changed without altering bodyguard logic
+            final int mainRowsCount = mainFormationSoldiers.size() / 5;
+
+            final int first_row_offset = bodyguardCount > 2 ? 3 : 2; // Less room needed if no leftovers are standing in
+            // front of commander
+
+            // Work out vectors
             final float yaw = rot == null ? commander.getYRot() : rot.floatValue();
 
             final Vec3 forward = Vec3.directionFromRotation(0, yaw).normalize().scale(1.5);
             final Vec3 right = Vec3.directionFromRotation(0, yaw + 90).normalize().scale(1.5);
-            final Vec3 origin = commander.position().subtract(forward.scale(5));
+            final Vec3 front_center = commander.position();
+            final Vec3 offset = forward.reverse().scale((mainRowsCount - 1) + (bodyguardCount > 2 ? 3 : 2));
+            final Vec3 origin = front_center.add(offset);
 
-            final int soldierCount = subordinates.size();
-            final int leftovers = soldierCount % 5;
-
-            final List<Mob> mainFormationSoldiers = subordinates.subList(0, soldierCount - leftovers);
-            final List<Mob> leftoverSoldiers = subordinates.subList(soldierCount - leftovers, soldierCount);
-
-            final Iterator<Mob> mainFormationSoldiersIterator = mainFormationSoldiers.iterator();
-            final Iterator<Mob> leftoverSoldiersIterator = leftoverSoldiers.iterator();
-
-            final int halfColumnWidth = 2; // Cannot be changed without altering leftovers logic
-            final int rowsCount = mainFormationSoldiers.size() / 5;
+            // Place the formation so that the front rank is at the commander's previous
+            // location
 
             // Place the commander
             soldierMove(commander, origin, forward);
             // The soldierMove column doesn't happen because we override it
             // with the move orders below
 
-            final int FIRST_ROW_OFFSET = 3;
+            final Iterator<Mob> mainFormationSoldiersIterator = mainFormationSoldiers.iterator();
+            final Iterator<Mob> leftoverSoldiersIterator = bodyguardSoldiers.iterator();
 
             // Place main body of troops
             try {
-                for (int row = FIRST_ROW_OFFSET; row < FIRST_ROW_OFFSET + rowsCount; row++) {
+                for (int row = first_row_offset; row < first_row_offset + mainRowsCount; row++) {
                     for (int column = -halfColumnWidth; column <= halfColumnWidth; column++) {
                         soldierMove(mainFormationSoldiersIterator.next(),
                                 origin.add(forward.scale(row).add(right.scale(column))), forward);
