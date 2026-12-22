@@ -15,6 +15,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -49,7 +50,7 @@ public class SoldierState {
         Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR, lookVector);
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        makeColumnIfCommander(soldier);
+        propagateMoveIfCommander(soldier);
     }
 
     public static void soldierFollow(Mob soldier, LivingEntity followTarget) {
@@ -62,7 +63,7 @@ public class SoldierState {
         payload.putString(KEY_FOLLOW_STATE_TARGET, Objects.requireNonNull(followTarget.getStringUUID()));
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        makeColumnIfCommander(soldier);
+        propagateMoveIfCommander(soldier);
     }
 
     public static void soldierHalt(Mob soldier) {
@@ -73,11 +74,11 @@ public class SoldierState {
         data.putString(KEY_STATE_TYPE, STATE_TYPE_STRING_HALT);
         data.remove(KEY_STATE_PAYLOAD);
 
-        makeSquareIfCommander(soldier);
+        propagateHaltIfCommander(soldier);
 
     }
 
-    private static void makeColumnIfCommander(@Nullable Mob maybeCommander) {
+    private static void propagateMoveIfCommander(@Nullable Mob maybeCommander) {
 
         if (maybeCommander instanceof ArmyStandardEntity s) {
 
@@ -96,7 +97,7 @@ public class SoldierState {
 
     }
 
-    private static void makeSquareIfCommander(@Nullable Mob maybeCommander) {
+    private static void propagateHaltIfCommander(@Nullable Mob maybeCommander) {
 
         if (maybeCommander instanceof ArmyStandardEntity s) {
             for (ArmyUnit current : getUnits(s)) {
@@ -112,7 +113,12 @@ public class SoldierState {
 
     }
 
-    public static void soldierTick(Mob soldier) {
+    /**
+     * Main entry point to be run every tick
+     *
+     * @param soldier
+     */
+    public static void soldierTick(@Nullable Mob soldier) {
         if (soldier == null) {
             return;
         }
@@ -125,25 +131,80 @@ public class SoldierState {
             payload = Objects.requireNonNull(data.getCompound(KEY_STATE_PAYLOAD));
         }
 
+        // Target stuff
+
+        final var oldTarget = soldier.getTarget();
+        if (oldTarget == null || !oldTarget.isAlive()) {
+            soldier.setTarget(null); // Get rid of dead targets (in case that's how oldTarget passed)
+
+            @SuppressWarnings("null")
+            final var maybeTarget = PhalanxUtils
+                    .getEntitiesWithPredicate(soldier.level(), LivingEntity.class, soldier.position(), 64,
+                            entity -> soldier.hasLineOfSight(entity) && PlayerLiegeUUID.areEnemies(soldier, entity))
+                    .max(
+                            (targetA, targetB) -> {
+                                final double scoreA = targetPriorityScore(soldier, targetA);
+                                final double scoreB = targetPriorityScore(soldier, targetB);
+                                return Double.compare(scoreA, scoreB);
+                            });
+
+            maybeTarget.ifPresent(target -> {
+                if (!Ranks.isCommander(soldier) && !(soldier instanceof ArmyStandardEntity)) {
+                    soldier.setTarget(target);
+                }
+            });
+        }
+
+        //
+        // if (soldier.getTarget() != null) {
+        // return;
+        // }
+
         switch (typeString) {
             case STATE_TYPE_STRING_MOVE -> {
-                final var move_target = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_MOVE_POSITION);
-                final var look_vector = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR);
-                standAtTick(soldier, move_target, look_vector);
+                final var moveTarget = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_MOVE_POSITION);
+                final var lookVector = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR);
+                standAtTick(soldier, moveTarget, lookVector);
             }
             case STATE_TYPE_STRING_FOLLOW -> {
-                final var follow_target = PhalanxUtils.getEntityByUUID(
+                final var followTarget = PhalanxUtils.getEntityByUUID(
                         Objects.requireNonNull(soldier.level()),
                         LivingEntity.class,
                         Objects.requireNonNull(soldier.position()), 64,
                         payload.getString(KEY_FOLLOW_STATE_TARGET));
 
-                follow_target.ifPresent(target -> followEntityTick(soldier, target));
+                followTarget.ifPresent(target -> followEntityTick(soldier, target));
             }
 
             // default is "halt"
             default -> standAtTick(soldier, null, null);
         }
+    }
+
+    /**
+     * It is assumed that this entity has already been checked
+     * for enemy status
+     *
+     * @param target
+     * @return
+     */
+    private static double targetPriorityScore(Mob soldier, LivingEntity target) {
+        if (soldier == null || target == null) {
+            return 0;
+        }
+        // We want close targets. Use squared for extra weighting on this.
+        @SuppressWarnings("null")
+        final double distanceSquaredFactor = 1 / soldier.position().distanceToSqr(target.position());
+        // We prefer easy targets (low health) and prefer against hard ones (high
+        // health)
+        final double enemyHealthRatio = target.getHealth() / target.getMaxHealth();
+        // We like it when we have more health than them;
+        final double relativeHealthRatio = target.getHealth() / soldier.getHealth();
+        // We prioritize players because they are dangerous if left alone but prone to
+        // running if low
+        final double playerFactor = target instanceof Player ? 2 : 1;
+
+        return distanceSquaredFactor * enemyHealthRatio * relativeHealthRatio * playerFactor;
     }
 
     private static void standAtTick(Mob soldier, @Nullable Vec3 destinationPosition, @Nullable Vec3 lookVector) {
@@ -158,6 +219,7 @@ public class SoldierState {
      *                            1)
      * @param walkSpeed
      */
+    @SuppressWarnings("null")
     private static void standAtTick(Mob soldier, @Nullable Vec3 destinationPosition, @Nullable Vec3 lookVector,
             double walkSpeed) {
 
@@ -165,7 +227,6 @@ public class SoldierState {
             return;
         }
 
-        @SuppressWarnings("null")
         @Nonnull
         final var currentPosition = soldier.position();
 
@@ -190,7 +251,6 @@ public class SoldierState {
 
         if ((atDestination || navigationStoppedByVanilla) && lookVector != null) {
 
-            @SuppressWarnings("null")
             @Nonnull
             final var lookPosition = soldier.getEyePosition().add(lookVector);
 
@@ -202,6 +262,7 @@ public class SoldierState {
     @Nonnull
     private static final Vec3 ANTIGRAVITY = new Vec3(0, 0.07, 0);
 
+    @SuppressWarnings("null")
     private static void attentionForceLookIfUndisturbed(@Nonnull Mob mob, @Nonnull Vec3 destination,
             @Nonnull Vec3 lookPosition) {
         // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is starting",
@@ -255,13 +316,13 @@ public class SoldierState {
         standAtTick(soldier, movePosition, offset.scale(-1), 1.3);
     }
 
-    private static void attackEntity(Mob soldier, LivingEntity target) {
-        if (soldier == null || target == null) {
-            return;
-        }
-        followEntityTick(soldier, target);
-        soldier.setTarget(target);
-    }
+    // private static void attackEntity(Mob soldier, LivingEntity target) {
+    // if (soldier == null || target == null) {
+    // return;
+    // }
+    // followEntityTick(soldier, target);
+    // soldier.setTarget(target);
+    // }
 
     public static String manifest(Mob soldier) {
         if (soldier == null) {
