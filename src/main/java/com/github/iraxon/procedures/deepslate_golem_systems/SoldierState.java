@@ -34,7 +34,7 @@ public class SoldierState {
 
     private static final String STATE_TYPE_STRING_MOVE = "move";
     private static final String STATE_TYPE_STRING_FOLLOW = "follow";
-    private static final String STATE_TYPE_STRING_HALT = "halt";
+    // private static final String STATE_TYPE_STRING_HALT = "halt";
 
     private static final String KEY_MOVE_STATE_MOVE_POSITION = "movePosition";
     private static final String KEY_MOVE_STATE_LOOK_VECTOR = "lookVector";
@@ -77,8 +77,11 @@ public class SoldierState {
             return;
         }
         final var data = soldier.getPersistentData();
-        data.putString(KEY_STATE_TYPE, STATE_TYPE_STRING_HALT);
-        data.remove(KEY_STATE_PAYLOAD);
+        data.putString(KEY_STATE_TYPE, STATE_TYPE_STRING_MOVE);
+        var payload = new CompoundTag();
+        Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_MOVE_POSITION, soldier.position());
+        Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR, soldier.getForward().normalize());
+        data.put(KEY_STATE_PAYLOAD, payload);
 
         propagateHaltIfCommander(soldier);
 
