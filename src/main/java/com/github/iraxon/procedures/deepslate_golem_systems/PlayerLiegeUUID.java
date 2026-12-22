@@ -5,8 +5,12 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+import com.github.iraxon.entity.ArmyStandardEntity;
+import com.github.iraxon.entity.DeepslateGolemEntity;
+
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 
 public class PlayerLiegeUUID {
@@ -91,7 +95,7 @@ public class PlayerLiegeUUID {
         if (areAllies(soldier, target)) {
             return false;
         }
-        if (PhalanxUtils.isTaggedAs(target, "phalanx:hostile")) {
+        if (isKillOnSightHostile(target)) {
             return true;
         }
         final Optional<String> soldierTeam = PhalanxUtils.getTeam(soldier);
@@ -147,5 +151,10 @@ public class PlayerLiegeUUID {
         }
 
         return false;
+    }
+
+    private static boolean isKillOnSightHostile(@Nullable Entity entity) {
+        return entity instanceof Enemy
+                && !(entity instanceof DeepslateGolemEntity || entity instanceof ArmyStandardEntity);
     }
 }
