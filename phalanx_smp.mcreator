@@ -600,6 +600,28 @@
           "src/main/java/com/github/iraxon/procedures/CommanderRightClickProcedureProcedure.java"
         ]
       }
+    },
+    {
+      "name": "NoFriendlyFireDamage",
+      "type": "procedure",
+      "compiles": true,
+      "locked_code": true,
+      "registry_name": "no_friendly_fire_damage",
+      "metadata": {
+        "dependencies": [
+          {
+            "name": "entity",
+            "type": "entity"
+          },
+          {
+            "name": "sourceentity",
+            "type": "entity"
+          }
+        ],
+        "files": [
+          "src/main/java/com/github/iraxon/procedures/NoFriendlyFireDamageProcedure.java"
+        ]
+      }
     }
   ],
   "variable_elements": [],
