@@ -51,10 +51,14 @@ public class SoldierState {
         Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR, lookVector);
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        propagateMoveIfCommander(soldier);
+        propagateMoveIfCommander(soldier, false);
     }
 
     public static void soldierFollow(Mob soldier, LivingEntity followTarget) {
+        soldierFollow(soldier, followTarget, false);
+    }
+
+    public static void soldierFollow(Mob soldier, LivingEntity followTarget, boolean wide) {
         if (soldier == null) {
             return;
         }
@@ -64,7 +68,7 @@ public class SoldierState {
         payload.putString(KEY_FOLLOW_STATE_TARGET, Objects.requireNonNull(followTarget.getStringUUID()));
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        propagateMoveIfCommander(soldier);
+        propagateMoveIfCommander(soldier, wide);
     }
 
     public static void soldierHalt(Mob soldier) {
@@ -79,7 +83,28 @@ public class SoldierState {
 
     }
 
-    private static void propagateMoveIfCommander(@Nullable Mob maybeCommander) {
+    private static void propagateMoveIfCommander(@Nullable Mob maybeCommander, boolean wide) {
+
+        if (wide) {
+
+            if (maybeCommander instanceof ArmyStandardEntity s) {
+
+                ArmyUnit lead = new ArmyStandardUnit(s);
+                for (ArmyUnit current : getUnits(s)) {
+                    current.formColumnFollowing(lead);
+                }
+
+            } else if (maybeCommander != null && Ranks.isCommander(maybeCommander)) {
+
+                final NormalUnit unit = NormalUnit.of(maybeCommander);
+
+                for (Mob soldier : unit.subordinates()) {
+                    soldierFollow(soldier, maybeCommander);
+                }
+            }
+
+            return;
+        }
 
         if (maybeCommander instanceof ArmyStandardEntity s) {
 

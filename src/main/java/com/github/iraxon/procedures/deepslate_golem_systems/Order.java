@@ -14,25 +14,47 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 
 public enum Order {
-    HALT("▼▼▼"),
-    FOLLOW("▼▲▼");
+    BLOCK_FORMATION("▼▼▼"),
+    COLUMN_FOLLOW("▼▲▼"),
+    COLUMN_FOLLOW_WIDE("▼▲▲▲▼");
 
-    private static final Order DEFAULT = HALT;
+    private static final Order DEFAULT = BLOCK_FORMATION;
 
-    @Nonnull
     private final List<OrderInput> code;
+    private final String displayName;
 
     private Order(@Nonnull String s) {
+        this(s, null);
+    }
+
+    private Order(@Nonnull String s, @Nullable String displayName) {
         this.code = codeFromString(s);
+        this.displayName = displayName == null ? this.name().replace('_', ' ') : displayName;
     }
 
     @SuppressWarnings("null")
     public static void issueOrder(@Nonnull Order order, @Nonnull Mob soldier, @Nullable Entity orderIssuer) {
         switch (order) {
-            case HALT -> SoldierState.soldierHalt(soldier);
-            case FOLLOW -> {
+            case BLOCK_FORMATION -> SoldierState.soldierHalt(soldier);
+            case COLUMN_FOLLOW -> {
                 if (orderIssuer instanceof LivingEntity l) {
                     SoldierState.soldierFollow(soldier, l);
+                } else {
+                    PlayerLiegeUUID.get(soldier).flatMap(
+                            uuid -> PhalanxUtils.getEntityByUUID(
+                                    soldier.level(),
+                                    Player.class,
+                                    soldier.position(),
+                                    128,
+                                    uuid))
+                            .ifPresentOrElse(
+                                    liege -> SoldierState.soldierFollow(soldier, liege),
+                                    () -> SoldierState.soldierHalt(soldier));
+                }
+            }
+            case COLUMN_FOLLOW_WIDE -> {
+                if (orderIssuer instanceof LivingEntity l) {
+                    SoldierState.soldierFollow(soldier, l, true);
                 } else {
                     PlayerLiegeUUID.get(soldier).flatMap(
                             uuid -> PhalanxUtils.getEntityByUUID(
@@ -68,7 +90,12 @@ public enum Order {
 
     @SuppressWarnings("null")
     @Nonnull
-    public static String stringFromCode(@Nonnull List<OrderInput> code) {
+    public static String stringFromCode(List<OrderInput> code) {
         return code.stream().map(OrderInput::asString).collect(Collectors.joining());
+    }
+
+    // Display
+    public String toString() {
+        return this.displayName;
     }
 }
