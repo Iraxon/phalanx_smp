@@ -2,8 +2,10 @@ package com.github.iraxon.procedures;
 
 import com.github.iraxon.entity.ArmyStandardEntity;
 import com.github.iraxon.procedures.deepslate_golem_systems.PlayerLiegeUUID;
+import com.github.iraxon.procedures.deepslate_golem_systems.Ranks;
 
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -25,11 +27,13 @@ public class NoFriendlyFireProcedure {
 		final LivingEntity newTarget = event.getNewTarget();
 		final LivingEntity oldTarget = event.getOriginalTarget();
 
+		final boolean shouldNotAttack = attacker instanceof ArmyStandardEntity;
+
 		final boolean newTargetForbidden = newTarget != null && (newTarget instanceof ArmyStandardEntity
 				|| PlayerLiegeUUID.areAllies(attacker, newTarget));
 		final boolean oldTargetForbidden = oldTarget != null && PlayerLiegeUUID.areAllies(attacker, oldTarget);
 
-		if (newTargetForbidden && oldTargetForbidden) {
+		if (shouldNotAttack || (newTargetForbidden && oldTargetForbidden)) {
 			event.setNewTarget(null);
 		} else if (newTargetForbidden) {
 			event.setCanceled(true);

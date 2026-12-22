@@ -16,6 +16,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Skeleton;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -159,38 +160,61 @@ public class SoldierState {
 
         // Target stuff
 
-        final var oldTarget = soldier.getTarget();
-        if (oldTarget == null || !oldTarget.isAlive()) {
-            soldier.setTarget(null); // Get rid of dead targets (in case that's how oldTarget passed)
+        if (!(soldier instanceof ArmyStandardEntity)) {
+
+            final var oldTarget = soldier.getTarget();
+            if (oldTarget == null || !oldTarget.isAlive()) {
+                soldier.setTarget(null); // Get rid of dead targets (in case that's how oldTarget passed)
+
+                @SuppressWarnings("null")
+                final var maybeTarget = PhalanxUtils
+                        .getEntitiesWithPredicate(soldier.level(), LivingEntity.class, soldier.position(), 64,
+                                entity -> soldier.hasLineOfSight(entity) && PlayerLiegeUUID.areEnemies(soldier, entity))
+                        .max(
+                                (targetA, targetB) -> {
+                                    final double scoreA = targetPriorityScore(soldier, targetA);
+                                    final double scoreB = targetPriorityScore(soldier, targetB);
+                                    return Double.compare(scoreA, scoreB);
+                                });
+
+                maybeTarget.ifPresent(target -> {
+                    if (!Ranks.isCommander(soldier) && !(soldier instanceof ArmyStandardEntity)) {
+                        soldier.setTarget(target);
+                    }
+                });
+            }
 
             @SuppressWarnings("null")
-            final var maybeTarget = PhalanxUtils
-                    .getEntitiesWithPredicate(soldier.level(), LivingEntity.class, soldier.position(), 64,
-                            entity -> soldier.hasLineOfSight(entity) && PlayerLiegeUUID.areEnemies(soldier, entity))
-                    .max(
-                            (targetA, targetB) -> {
-                                final double scoreA = targetPriorityScore(soldier, targetA);
-                                final double scoreB = targetPriorityScore(soldier, targetB);
-                                return Double.compare(scoreA, scoreB);
-                            });
+            @Nonnull
+            final Vec3 desiredPosition = switch (typeString) {
+                case STATE_TYPE_STRING_MOVE -> Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_MOVE_POSITION);
+                case STATE_TYPE_STRING_FOLLOW -> PhalanxUtils.getEntityByUUID(
+                        Objects.requireNonNull(soldier.level()),
+                        LivingEntity.class,
+                        Objects.requireNonNull(soldier.position()), 64,
+                        payload.getString(KEY_FOLLOW_STATE_TARGET)).map(LivingEntity::position)
+                        .orElse(soldier.position());
+                default -> soldier.position();
+            };
 
-            maybeTarget.ifPresent(target -> {
-                if (!Ranks.isCommander(soldier) && !(soldier instanceof ArmyStandardEntity)) {
-                    soldier.setTarget(target);
+            final var target = soldier.getTarget();
+            if (target != null) {
+                final var attackLeashRangeSqr = soldier instanceof Skeleton
+                        ? (target instanceof Player ? 20 * 20 : 16 * 16)
+                        : (target instanceof Player ? 8 * 8 : 6 * 6);
+                if (target.position().distanceToSqr(desiredPosition) < attackLeashRangeSqr) {
+                    return; // Supress soldier AI to allow vanilla combat
+                } else {
+                    soldier.setTarget(null);
                 }
-            });
+            }
         }
-
-        //
-        // if (soldier.getTarget() != null) {
-        // return;
-        // }
 
         switch (typeString) {
             case STATE_TYPE_STRING_MOVE -> {
                 final var moveTarget = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_MOVE_POSITION);
                 final var lookVector = Vec3NBT.retrieveVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR);
-                standAtTick(soldier, moveTarget, lookVector);
+                standAtTick(soldier, moveTarget, lookVector, 1.3);
             }
             case STATE_TYPE_STRING_FOLLOW -> {
                 final var followTarget = PhalanxUtils.getEntityByUUID(
@@ -199,7 +223,7 @@ public class SoldierState {
                         Objects.requireNonNull(soldier.position()), 64,
                         payload.getString(KEY_FOLLOW_STATE_TARGET));
 
-                followTarget.ifPresent(target -> followEntityTick(soldier, target));
+                followTarget.ifPresent(t -> followEntityTick(soldier, t));
             }
 
             // default is "halt"
@@ -291,8 +315,6 @@ public class SoldierState {
     @SuppressWarnings("null")
     private static void attentionForceLookIfUndisturbed(@Nonnull Mob mob, @Nonnull Vec3 destination,
             @Nonnull Vec3 lookPosition) {
-        // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is starting",
-        // targetPosition);
         final var motionWithoutGravity = mob.getDeltaMovement().add(ANTIGRAVITY).length();
         if (mob.onGround()
                 && motionWithoutGravity < 0.04
@@ -316,9 +338,6 @@ public class SoldierState {
 
             mob.setPos(placePos);
             mob.lookAt(Anchor.EYES, lookPosition);
-
-            // PhalanxUtils.runCommand(mob.level(), "say Hello, force look is passing
-            // conditions", targetPosition);
         }
     }
 
@@ -337,14 +356,6 @@ public class SoldierState {
         standAtTick(soldier, movePosition, offset.scale(-1), 1.3);
     }
 
-    // private static void attackEntity(Mob soldier, LivingEntity target) {
-    // if (soldier == null || target == null) {
-    // return;
-    // }
-    // followEntityTick(soldier, target);
-    // soldier.setTarget(target);
-    // }
-
     public static String manifest(Mob soldier) {
         if (soldier == null) {
             return "Null entity";
@@ -352,44 +363,6 @@ public class SoldierState {
         final var data = soldier.getPersistentData();
         return "\n" + data.getString(KEY_STATE_TYPE) + "\n" + data.getCompound(KEY_STATE_PAYLOAD).toString();
     }
-
-    // NOTE: This code did NOT work when it was tried!
-
-    // private static void forceLook(Mob mob, Vec3 target) {
-    // if (mob == null || target == null)
-    // return;
-
-    // final float yawSpeedDeg = mob.getHeadRotSpeed();
-    // final float pitchSpeedDeg = mob.getMaxHeadXRot();
-
-    // // --- copied from LookControl#getYRotD / getXRotD ---
-    // double dx = target.x - mob.getX();
-    // double dy = target.y - mob.getEyeY();
-    // double dz = target.z - mob.getZ();
-    // double distXZ = Math.sqrt(dx * dx + dz * dz);
-
-    // if (distXZ < 1.0E-5 && Math.abs(dy) < 1.0E-5) {
-    // return;
-    // }
-
-    // float desiredYaw = (float) (Mth.atan2(dz, dx) * (180F / (float) Math.PI)) -
-    // 90.0F;
-    // float desiredPitch = (float) (-(Mth.atan2(dy, distXZ) * (180F / (float)
-    // Math.PI)));
-
-    // // mob.setYRot(rotateTowards(mob.getYRot(), desiredYaw, yawSpeedDeg));
-    // // mob.setXRot(rotateTowards(mob.getXRot(), desiredPitch, pitchSpeedDeg));
-
-    // PhalanxUtils.setRotation(mob, desiredYaw, desiredPitch);
-
-    // }
-
-    // private static float rotateTowards(float current, float target, float
-    // maxDelta) {
-    // float diff = Mth.degreesDifference(current, target);
-    // float clamped = Mth.clamp(diff, -maxDelta, maxDelta);
-    // return current + clamped;
-    // }
 
     public static List<? extends ArmyUnit> getUnits(@Nonnull ArmyStandardEntity standard) {
         return Ranks.getSubordinates(standard).orElse(List.of()).stream()
@@ -465,8 +438,11 @@ public class SoldierState {
             final int bodyguardCount = soldierCount % 5; // If there aren't enough soldiers for another row, they get
                                                          // assigned to guard the commander
 
-            final List<Mob> mainFormationSoldiers = subordinates.subList(0, soldierCount - bodyguardCount);
-            final List<Mob> bodyguardSoldiers = subordinates.subList(soldierCount - bodyguardCount, soldierCount);
+            final List<Mob> mainFormationSoldiers = subordinates.subList(bodyguardCount, soldierCount);
+            final List<Mob> bodyguardSoldiers = subordinates.subList(0, bodyguardCount);
+            // We take bodyguards from the front instead of the back of the column
+            // So that forming back into column is faster (the first few soldiers are
+            // already around the commander)
 
             final int halfColumnWidth = 2; // Cannot be changed without altering bodyguard logic
             final int mainRowsCount = mainFormationSoldiers.size() / 5; // Likewise
