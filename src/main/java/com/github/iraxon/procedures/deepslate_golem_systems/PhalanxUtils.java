@@ -220,23 +220,24 @@ public class PhalanxUtils {
      * @param <T>
      * @param world
      * @param pos
-     * @param entityTypeSupplier
+     * @param entityType For vanilla entities, from EntityType.WHATEVER;
+     *                   For modded ones, from
+     *                   ModEntities.WHATEVER.get()
      * @return
      */
     @SuppressWarnings("null")
-    public static <T extends Entity> void spawnMob(
+    public static <T extends Entity> Optional<T> spawnMob(
             @Nullable LevelAccessor world,
             @Nullable Vec3 pos,
-            @Nullable Supplier<EntityType<T>> entityTypeSupplier) {
+            @Nullable EntityType<T> entityType) {
 
-        if (entityTypeSupplier == null || world == null || pos == null) {
-            return;
+        if (entityType == null || world == null || pos == null || !(world instanceof ServerLevel serverWorld)) {
+            return Optional.empty();
         }
 
-        if (world instanceof ServerLevel serverWorld) {
-            entityTypeSupplier.get().spawn(serverWorld,
-                    BlockPos.containing(pos), MobSpawnType.MOB_SUMMONED);
-        }
+        final T summonedMob = entityType.spawn(serverWorld,
+                BlockPos.containing(pos), MobSpawnType.MOB_SUMMONED);
+        return Optional.of(summonedMob);
 
     }
 

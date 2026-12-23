@@ -5,18 +5,14 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-import com.github.iraxon.procedures.deepslate_golem_systems.CommanderUUID;
-import com.github.iraxon.procedures.deepslate_golem_systems.Commands;
-import com.github.iraxon.procedures.deepslate_golem_systems.PhalanxUtils;
 import com.github.iraxon.procedures.deepslate_golem_systems.PlayerLiegeUUID;
 import com.github.iraxon.procedures.deepslate_golem_systems.Ranks;
-import com.github.iraxon.procedures.deepslate_golem_systems.StandardUUID;
+import com.github.iraxon.procedures.deepslate_golem_systems.UnitSpawning;
 
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Skeleton;
-import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -37,6 +33,7 @@ public class CommanderRightClickProcedureProcedure {
 		execute(null, entity, sourceentity);
 	}
 
+	@SuppressWarnings("unchecked")
 	private static void execute(@Nullable Event event, Entity entity, Entity sourceentity) {
 		if (entity instanceof Mob commander && Ranks.isCommander(commander)
 				&& sourceentity instanceof Player player) {
@@ -51,39 +48,42 @@ public class CommanderRightClickProcedureProcedure {
 				@Nonnull
 				final Vec3 commander_pos = commander.position();
 
-				if (commander instanceof Skeleton) {
+				UnitSpawning.spawnHumanoidSoldier(commander, (EntityType<? extends Mob>) commander.getType());
 
-					// Skeleton
-					PhalanxUtils.runCommand(world,
-							Commands.SUMMON_SKELETON_SOLDIER,
-							commander_pos);
-					new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
-							world,
-							Skeleton.class,
-							commander_pos,
-							1,
-							skeleton -> skeleton != null
-									&& !PlayerLiegeUUID.isSet(skeleton));
-				} else {
+				// if (commander instanceof Skeleton) {
 
-					PhalanxUtils.runCommand(world,
-							Commands.SUMMON_ZOMBIE_SOLDIER,
-							commander_pos);
-					new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
-							world,
-							Zombie.class,
-							commander_pos,
-							1,
-							zombie -> zombie != null
-									&& !PlayerLiegeUUID.isSet(zombie));
-				}
+				// // Skeleton
+				// PhalanxUtils.runCommand(world,
+				// Commands.SUMMON_SKELETON_SOLDIER,
+				// commander_pos);
+				// new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
+				// world,
+				// Skeleton.class,
+				// commander_pos,
+				// 1,
+				// skeleton -> skeleton != null
+				// && !PlayerLiegeUUID.isSet(skeleton));
+				// } else {
 
-				new_soldier.ifPresent(soldier -> {
-					PlayerLiegeUUID.tryProgramLoyalty(soldier, player);
-					StandardUUID.get(commander)
-							.ifPresent(commanderStandardUUID -> StandardUUID.set(soldier, commanderStandardUUID));
-					CommanderUUID.tryAssignCommander(soldier, commander);
-				});
+				// PhalanxUtils.runCommand(world,
+				// Commands.SUMMON_ZOMBIE_SOLDIER,
+				// commander_pos);
+				// new_soldier = PhalanxUtils.getNearestEntityWithPredicate(
+				// world,
+				// Zombie.class,
+				// commander_pos,
+				// 1,
+				// zombie -> zombie != null
+				// && !PlayerLiegeUUID.isSet(zombie));
+				// }
+
+				// new_soldier.ifPresent(soldier -> {
+				// PlayerLiegeUUID.tryProgramLoyalty(soldier, player);
+				// StandardUUID.get(commander)
+				// .ifPresent(commanderStandardUUID -> StandardUUID.set(soldier,
+				// commanderStandardUUID));
+				// CommanderUUID.tryAssignCommander(soldier, commander);
+				// });
 			} else {
 				PlayerLiegeUUID.tryProgramLoyalty(commander, player);
 			}
