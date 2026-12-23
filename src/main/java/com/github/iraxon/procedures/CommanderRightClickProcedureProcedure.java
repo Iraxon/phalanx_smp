@@ -42,13 +42,13 @@ public class CommanderRightClickProcedureProcedure {
 			final var world = commander.level();
 			if (PlayerLiegeUUID.isLoyalTo(commander, player)) {
 
-				final Optional<? extends Mob> new_soldier;
-
-				@SuppressWarnings("null")
-				@Nonnull
-				final Vec3 commander_pos = commander.position();
-
 				UnitSpawning.spawnHumanoidSoldier(commander, (EntityType<? extends Mob>) commander.getType());
+
+				// final Optional<? extends Mob> new_soldier;
+
+				// @SuppressWarnings("null")
+				// @Nonnull
+				// final Vec3 commander_pos = commander.position();
 
 				// if (commander instanceof Skeleton) {
 
