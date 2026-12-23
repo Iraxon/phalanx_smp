@@ -118,7 +118,17 @@ public class SoldierState {
         Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR, soldier.getForward().normalize());
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        unitFormSquareIfCommander(soldier);
+        if (soldier instanceof ArmyStandardEntity s) {
+            for (ArmyUnit current : getUnits(s)) {
+                current.formBlock(null);
+            }
+
+        } else if (Ranks.isCommander(soldier)) {
+
+            final NormalUnit unit = NormalUnit.of(soldier);
+
+            unit.formBlock(null);
+        }
 
     }
 
@@ -158,22 +168,6 @@ public class SoldierState {
             final NormalUnit unit = NormalUnit.of(maybeCommander);
 
             unit.formColumn();
-        }
-
-    }
-
-    private static void unitFormSquareIfCommander(@Nullable Mob maybeCommander) {
-
-        if (maybeCommander instanceof ArmyStandardEntity s) {
-            for (ArmyUnit current : getUnits(s)) {
-                current.formBlock(null);
-            }
-
-        } else if (maybeCommander != null && Ranks.isCommander(maybeCommander)) {
-
-            final NormalUnit unit = NormalUnit.of(maybeCommander);
-
-            unit.formBlock(null);
         }
 
     }
