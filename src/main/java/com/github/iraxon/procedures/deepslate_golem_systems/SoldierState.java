@@ -52,7 +52,7 @@ public class SoldierState {
         Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR, lookVector);
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        propagateMoveIfCommander(soldier, false);
+        unitFormColumnIfCommander(soldier, false);
     }
 
     public static void soldierRelativeMove(Mob soldier, @Nullable Vec3 moveVector) {
@@ -104,7 +104,7 @@ public class SoldierState {
         payload.putString(KEY_FOLLOW_STATE_TARGET, Objects.requireNonNull(followTarget.getStringUUID()));
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        propagateMoveIfCommander(soldier, wide);
+        unitFormColumnIfCommander(soldier, wide);
     }
 
     public static void soldierHalt(Mob soldier) {
@@ -118,11 +118,11 @@ public class SoldierState {
         Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR, soldier.getForward().normalize());
         data.put(KEY_STATE_PAYLOAD, payload);
 
-        propagateHaltIfCommander(soldier);
+        unitFormSquareIfCommander(soldier);
 
     }
 
-    private static void propagateMoveIfCommander(@Nullable Mob maybeCommander, boolean wide) {
+    private static void unitFormColumnIfCommander(@Nullable Mob maybeCommander, boolean wide) {
 
         if (wide) {
 
@@ -162,7 +162,7 @@ public class SoldierState {
 
     }
 
-    private static void propagateHaltIfCommander(@Nullable Mob maybeCommander) {
+    private static void unitFormSquareIfCommander(@Nullable Mob maybeCommander) {
 
         if (maybeCommander instanceof ArmyStandardEntity s) {
             for (ArmyUnit current : getUnits(s)) {
