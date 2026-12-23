@@ -55,6 +55,41 @@ public class SoldierState {
         propagateMoveIfCommander(soldier, false);
     }
 
+    public static void soldierRelativeMove(Mob soldier, @Nullable Vec3 moveVector) {
+        if (soldier == null) {
+            return;
+        }
+        if (moveVector == null) {
+            soldierHalt(soldier);
+            return;
+        }
+        final var data = soldier.getPersistentData();
+
+        data.putString(KEY_STATE_TYPE, STATE_TYPE_STRING_MOVE);
+        var payload = new CompoundTag();
+        Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_MOVE_POSITION, soldier.position().add(moveVector));
+        Vec3NBT.storeVec3(payload, KEY_MOVE_STATE_LOOK_VECTOR, new Vec3(moveVector.x, 0, moveVector.z).normalize());
+        data.put(KEY_STATE_PAYLOAD, payload);
+
+        // Propagate the advance if commander
+        if (soldier instanceof ArmyStandardEntity s) {
+
+            for (ArmyUnit current : getUnits(s)) {
+                if (current instanceof NormalUnit n) {
+                    soldierRelativeMove(n.commander, moveVector);
+                }
+            }
+
+        } else if (soldier != null && Ranks.isCommander(soldier)) {
+
+            final NormalUnit unit = NormalUnit.of(soldier);
+
+            for (Mob subordinate : unit.subordinates()) {
+                soldierRelativeMove(subordinate, moveVector);
+            }
+        }
+    }
+
     public static void soldierFollow(Mob soldier, LivingEntity followTarget) {
         soldierFollow(soldier, followTarget, false);
     }

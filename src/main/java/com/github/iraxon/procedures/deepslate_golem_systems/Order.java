@@ -12,11 +12,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 public enum Order {
     BLOCK_FORMATION("▼▼▼"),
     COLUMN_FOLLOW("▼▲▼"),
-    COLUMN_FOLLOW_WIDE("▼▲▲▲▼");
+    COLUMN_FOLLOW_WIDE("▼▲▲▲▼"),
+    ADVANCE("▲▲▲");
 
     private static final Order DEFAULT = BLOCK_FORMATION;
 
@@ -67,6 +69,11 @@ public enum Order {
                                     liege -> SoldierState.soldierFollow(soldier, liege),
                                     () -> SoldierState.soldierHalt(soldier));
                 }
+            }
+            case ADVANCE -> {
+                final Vec3 direction = (orderIssuer instanceof LivingEntity l ? l : soldier).getForward();
+                final Vec3 advanceVector = direction.normalize().scale(25);
+                SoldierState.soldierRelativeMove(soldier, advanceVector);
             }
         }
         PhalanxUtils.sendMessage(orderIssuer, "Order sent: " + order.toString());
